@@ -180,25 +180,28 @@ class EmotionDetector:
         }
 
     def analyze_image_bytes(
-        self, image_bytes: bytes, apply_clahe: bool = True
+        self,
+        image_bytes: bytes,
+        apply_clahe: bool = True,
+        include_annotated: bool = True,
     ) -> dict[str, Any]:
-        """Analyze raw image bytes, annotate detected faces, and return JSON payload."""
+        """Analyze raw image bytes, optionally annotate detected faces, and return JSON payload."""
         pil_img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
         rgb = np.array(pil_img)
         bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+        img_h, img_w = bgr.shape[:2]
 
         faces = self.detect_faces(bgr)
         used_fallback_crop = False
 
         if not faces:
-            h, w = bgr.shape[:2]
-            side = min(h, w)
-            x0 = (w - side) // 2
-            y0 = (h - side) // 2
+            side = min(img_h, img_w)
+            x0 = (img_w - side) // 2
+            y0 = (img_h - side) // 2
             faces = [(x0, y0, side, side)]
             used_fallback_crop = True
 
-        annotated = bgr.copy()
+        annotated = bgr.copy() if include_annotated else None
         results: list[dict[str, Any]] = []
 
         for (x, y, w, h) in faces:
@@ -207,30 +210,35 @@ class EmotionDetector:
             pred["box"] = {"x": x, "y": y, "w": w, "h": h}
             results.append(pred)
 
-            color = (34, 197, 94) if not used_fallback_crop else (245, 158, 11)
-            cv2.rectangle(annotated, (x, y), (x + w, y + h), color, 2)
-            label_text = f"{pred['emotion'].title()} ({pred['confidence']:.1f}%)"
-            cv2.putText(
-                annotated,
-                label_text,
-                (x, max(24, y - 10)),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.7,
-                color,
-                2,
-                cv2.LINE_AA,
-            )
+            if annotated is not None:
+                color = (34, 197, 94) if not used_fallback_crop else (245, 158, 11)
+                cv2.rectangle(annotated, (x, y), (x + w, y + h), color, 2)
+                label_text = f"{pred['emotion'].title()} ({pred['confidence']:.1f}%)"
+                cv2.putText(
+                    annotated,
+                    label_text,
+                    (x, max(24, y - 10)),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    color,
+                    2,
+                    cv2.LINE_AA,
+                )
 
-        ok, encoded = cv2.imencode(".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, 88])
-        preview_b64 = base64.b64encode(encoded.tobytes()).decode("ascii") if ok else ""
+        preview_b64 = ""
+        if annotated is not None:
+            ok, encoded = cv2.imencode(".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, 88])
+            if ok:
+                preview_b64 = f"data:image/jpeg;base64,{base64.b64encode(encoded.tobytes()).decode('ascii')}"
 
         primary = results[0]
         return {
             "faces_detected": 0 if used_fallback_crop else len(results),
             "used_fallback_crop": used_fallback_crop,
             "grayscale_clahe": apply_clahe,
+            "image_size": {"width": img_w, "height": img_h},
             "primary_emotion": primary["emotion"],
             "primary_confidence": primary["confidence"],
             "results": results,
-            "annotated_image": f"data:image/jpeg;base64,{preview_b64}",
+            "annotated_image": preview_b64,
         }

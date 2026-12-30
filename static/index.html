@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Facial Emotion Detection Studio</title>
-  <meta name="description" content="Pre-trained FERPlus ONNX facial emotion detector with live webcam capture, photo upload, and grayscale CLAHE normalization." />
+  <meta name="description" content="Real-time facial emotion detector using a pre-trained FERPlus ONNX model, live webcam overlay, and grayscale CLAHE normalization." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -13,7 +13,7 @@
       --canvas: #09090b;
       --surface: #111114;
       --raised: #18181c;
-      --sunken: #060608;
+      --sunken: #050507;
       --hairline: rgba(255, 255, 255, 0.12);
       --hairline-strong: rgba(255, 255, 255, 0.22);
       --ink: #f4f4f5;
@@ -24,7 +24,6 @@
       --accent-soft: rgba(16, 185, 129, 0.14);
       --warn: #f59e0b;
       --warn-soft: rgba(245, 158, 11, 0.14);
-      --danger: #ef4444;
       --radius-sm: 6px;
       --radius-md: 10px;
       --radius-lg: 14px;
@@ -104,11 +103,7 @@
       color: var(--accent);
       flex-shrink: 0;
     }
-    .topbar-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; }
     .model-tag {
       font-family: var(--font-mono);
       font-size: 0.76rem;
@@ -175,7 +170,7 @@
     .seg-btn.active {
       background: var(--raised);
       color: var(--ink);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
     }
 
     .workspace {
@@ -202,39 +197,45 @@
       gap: 12px;
       margin-bottom: 16px;
     }
-    .panel-title {
-      margin: 0;
-      font-size: 0.95rem;
-      font-weight: 600;
-    }
+    .panel-title { margin: 0; font-size: 0.95rem; font-weight: 600; }
 
     .stage {
       position: relative;
       background: var(--sunken);
       border: 1px solid var(--hairline);
       border-radius: var(--radius-md);
-      min-height: 340px;
+      min-height: 360px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       overflow: hidden;
     }
-    .reticle::before, .reticle::after {
-      content: "";
+    .video-wrap {
+      position: relative;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    video, .annotated-img {
+      width: 100%;
+      max-height: 430px;
+      object-fit: contain;
+      display: block;
+      background: var(--sunken);
+    }
+    #overlayCanvas {
       position: absolute;
-      width: 18px;
-      height: 18px;
-      border-color: var(--hairline-strong);
-      border-style: solid;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       pointer-events: none;
     }
-    .reticle::before { top: 12px; left: 12px; border-width: 1.5px 0 0 1.5px; }
-    .reticle::after { bottom: 12px; right: 12px; border-width: 0 1.5px 1.5px 0; }
 
     .dropzone {
       width: 100%;
-      min-height: 340px;
+      min-height: 360px;
       padding: 36px 24px;
       display: flex;
       flex-direction: column;
@@ -262,14 +263,6 @@
     }
     .drop-title { font-weight: 600; font-size: 1rem; margin: 0 0 4px; }
     .drop-hint { margin: 0; color: var(--ink-muted); font-size: 0.88rem; }
-
-    video, .annotated-img {
-      width: 100%;
-      max-height: 420px;
-      object-fit: contain;
-      display: block;
-      background: var(--sunken);
-    }
 
     .toolbar {
       display: flex;
@@ -302,38 +295,22 @@
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
-    .btn-primary {
-      background: var(--accent);
-      color: var(--accent-ink);
-    }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); }
     .btn-primary:hover { filter: brightness(1.06); }
-    .btn-secondary {
-      background: var(--raised);
-      color: var(--ink);
-      border-color: var(--hairline-strong);
-    }
+    .btn-secondary { background: var(--raised); color: var(--ink); border-color: var(--hairline-strong); }
     .btn-secondary:hover { border-color: var(--ink-muted); }
-    .btn-icon {
-      min-width: 40px;
-      min-height: 40px;
-      padding: 0 12px;
-    }
+    .btn-icon { min-width: 40px; min-height: 38px; padding: 0 12px; }
 
     .check-row {
       display: inline-flex;
       align-items: center;
       gap: 9px;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       color: var(--ink-muted);
       cursor: pointer;
       user-select: none;
     }
-    .check-row input {
-      width: 16px;
-      height: 16px;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
+    .check-row input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
 
     .status-tag {
       display: inline-flex;
@@ -341,7 +318,9 @@
       gap: 6px;
       padding: 4px 10px;
       border-radius: var(--radius-sm);
-      font-size: 0.8rem;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.76rem;
       font-weight: 500;
       background: var(--raised);
       border: 1px solid var(--hairline);
@@ -351,14 +330,14 @@
     .status-tag.warn { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
 
     .hero-metric {
-      margin: 14px 0 4px;
+      margin: 12px 0 4px;
       display: flex;
       align-items: baseline;
       justify-content: space-between;
       gap: 12px;
     }
     .hero-emotion {
-      font-size: 1.85rem;
+      font-size: 1.9rem;
       font-weight: 700;
       letter-spacing: -0.02em;
       text-transform: capitalize;
@@ -370,19 +349,11 @@
       font-weight: 600;
       color: var(--accent);
     }
-    .verdict {
-      margin: 0 0 18px;
-      font-size: 0.88rem;
-      color: var(--ink-muted);
-    }
+    .verdict { margin: 0 0 18px; font-size: 0.86rem; color: var(--ink-muted); }
 
     .spectrum { display: flex; flex-direction: column; gap: 11px; }
     .spec-row { display: flex; flex-direction: column; gap: 5px; }
-    .spec-meta {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.86rem;
-    }
+    .spec-meta { display: flex; justify-content: space-between; font-size: 0.86rem; }
     .spec-name { text-transform: capitalize; color: var(--ink); font-weight: 500; }
     .spec-val {
       font-family: var(--font-mono);
@@ -399,13 +370,49 @@
       height: 100%;
       border-radius: 999px;
       background: var(--ink-faint);
-      transition: width 260ms var(--ease-out);
+      transition: width 180ms var(--ease-out);
     }
     .spec-row.top .spec-fill { background: var(--accent); }
     .spec-row.top .spec-val { color: var(--accent); font-weight: 600; }
 
+    .timeline-box {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--hairline);
+    }
+    .timeline-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+    .timeline-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tl-chip {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.74rem;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--raised);
+      border: 1px solid var(--hairline);
+      color: var(--ink-muted);
+      text-transform: capitalize;
+    }
+    .tl-chip:first-child {
+      background: var(--accent-soft);
+      border-color: transparent;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
     .empty-state {
-      padding: 28px 12px;
+      padding: 32px 16px;
       text-align: center;
       color: var(--ink-muted);
       font-size: 0.9rem;
@@ -420,7 +427,6 @@
       font-size: 0.88rem;
     }
     html[data-theme="light"] .error-banner { color: #b91c1c; }
-
     .hidden { display: none !important; }
 
     @media (prefers-reduced-motion: reduce) {
@@ -454,24 +460,51 @@
   <main>
     <div class="header-row">
       <div>
-        <h1>Facial emotion detection</h1>
-        <p class="subtitle">Run real-time inference from a live webcam frame or uploaded portrait using 64x64 grayscale CLAHE normalization.</p>
+        <h1>Real-time facial emotion detection</h1>
+        <p class="subtitle">Track facial expressions continuously from your live webcam with an aligned face overlay, or switch to photo upload.</p>
       </div>
       <div class="segmented" role="tablist" aria-label="Input source">
-        <button class="seg-btn active" id="tabUpload" role="tab" aria-selected="true" type="button">Upload photo</button>
-        <button class="seg-btn" id="tabWebcam" role="tab" aria-selected="false" type="button">Live webcam</button>
+        <button class="seg-btn active" id="tabWebcam" role="tab" aria-selected="true" type="button">Live webcam</button>
+        <button class="seg-btn" id="tabUpload" role="tab" aria-selected="false" type="button">Upload photo</button>
       </div>
     </div>
 
     <div class="workspace">
-      <section class="panel" aria-label="Image viewfinder">
+      <section class="panel" aria-label="Camera and image stage">
         <div class="panel-head">
           <h2 class="panel-title">Optical stage</h2>
-          <span class="status-tag" id="stageStatus">Ready for input</span>
+          <span class="status-tag" id="stageStatus">Ready to start camera</span>
         </div>
 
-        <div id="uploadPane">
-          <div class="stage reticle">
+        <div id="webcamPane">
+          <div class="stage">
+            <div class="video-wrap hidden" id="videoWrap">
+              <video id="video" autoplay playsinline muted></video>
+              <canvas id="overlayCanvas"></canvas>
+            </div>
+            <img id="webcamSnapshot" class="annotated-img hidden" alt="Frozen webcam snapshot with emotion overlay" />
+            <div id="camPlaceholder" class="empty-state">
+              <p style="margin:0 0 8px; font-weight:600; color:var(--ink);">Start live tracking</p>
+              <p style="margin:0 0 18px; max-width:38ch;">Your webcam stays local on your machine. Emotions update continuously in real time without clicking capture.</p>
+              <button class="btn btn-primary" id="heroStartCamBtn" type="button">Start live camera</button>
+            </div>
+            <canvas id="captureCanvas" class="hidden"></canvas>
+          </div>
+          <div class="toolbar">
+            <div class="btn-group">
+              <button class="btn btn-primary hidden" id="resumeLiveBtn" type="button">Resume live tracking</button>
+              <button class="btn btn-secondary hidden" id="freezeBtn" type="button">Freeze snapshot</button>
+              <button class="btn btn-secondary hidden" id="stopCamBtn" type="button">Stop camera</button>
+            </div>
+            <label class="check-row">
+              <input type="checkbox" id="claheToggle" checked />
+              <span>Grayscale CLAHE normalization</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="uploadPane" class="hidden">
+          <div class="stage">
             <button class="dropzone" id="dropzone" type="button">
               <span class="upload-icon" aria-hidden="true">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -487,33 +520,8 @@
             <input type="file" id="fileInput" accept="image/*" class="hidden" />
           </div>
           <div class="toolbar">
-            <label class="check-row">
-              <input type="checkbox" id="claheToggle" checked />
-              <span>Grayscale CLAHE normalization (skin-tone contrast balance)</span>
-            </label>
-            <div class="btn-group">
-              <button class="btn btn-secondary hidden" id="changePhotoBtn" type="button">Choose another</button>
-            </div>
-          </div>
-        </div>
-
-        <div id="webcamPane" class="hidden">
-          <div class="stage reticle">
-            <video id="video" autoplay playsinline muted class="hidden"></video>
-            <img id="webcamPreview" class="annotated-img hidden" alt="Captured webcam frame with emotion overlay" />
-            <div id="camPlaceholder" class="empty-state">
-              <p style="margin:0 0 6px; font-weight:600; color:var(--ink);">Camera is off</p>
-              <p style="margin:0;">Start your camera to capture a live frame and detect facial expression.</p>
-            </div>
-            <canvas id="canvas" class="hidden"></canvas>
-          </div>
-          <div class="toolbar">
-            <div class="btn-group">
-              <button class="btn btn-primary" id="startCamBtn" type="button">Start camera</button>
-              <button class="btn btn-secondary hidden" id="captureBtn" type="button">Capture frame</button>
-              <button class="btn btn-secondary hidden" id="liveAgainBtn" type="button">Resume live feed</button>
-              <button class="btn btn-secondary hidden" id="stopCamBtn" type="button">Stop</button>
-            </div>
+            <span class="verdict" style="margin:0;">Pre-trained FERPlus evaluates 64x64 grayscale face crops.</span>
+            <button class="btn btn-secondary hidden" id="changePhotoBtn" type="button">Choose another</button>
           </div>
         </div>
 
@@ -522,13 +530,13 @@
 
       <aside class="panel" aria-label="Emotion readout">
         <div class="panel-head">
-          <h2 class="panel-title">Prediction readout</h2>
+          <h2 class="panel-title">Live readout</h2>
           <span class="status-tag" id="confidenceTag">Idle</span>
         </div>
 
         <div id="emptyReadout" class="empty-state">
-          <p style="margin:0 0 6px; font-weight:600; color:var(--ink);">No frame analyzed yet</p>
-          <p style="margin:0;">Upload a portrait or capture a webcam snapshot to view all eight emotion probabilities.</p>
+          <p style="margin:0 0 6px; font-weight:600; color:var(--ink);">Waiting for face signal</p>
+          <p style="margin:0;">Start your camera or upload a photo to view real-time probabilities across all eight emotions.</p>
         </div>
 
         <div id="resultReadout" class="hidden">
@@ -538,6 +546,14 @@
           </div>
           <p class="verdict" id="verdictText">Waiting for inference.</p>
           <div class="spectrum" id="spectrum"></div>
+
+          <div class="timeline-box">
+            <div class="timeline-head">
+              <span>Recent readings</span>
+              <span class="status-tag" id="fpsTag">0 ms</span>
+            </div>
+            <div class="timeline-chips" id="timelineChips"></div>
+          </div>
         </div>
       </aside>
     </div>
@@ -546,10 +562,10 @@
   <script>
     const html = document.documentElement;
     const themeBtn = document.getElementById("themeBtn");
-    const tabUpload = document.getElementById("tabUpload");
     const tabWebcam = document.getElementById("tabWebcam");
-    const uploadPane = document.getElementById("uploadPane");
+    const tabUpload = document.getElementById("tabUpload");
     const webcamPane = document.getElementById("webcamPane");
+    const uploadPane = document.getElementById("uploadPane");
     const dropzone = document.getElementById("dropzone");
     const fileInput = document.getElementById("fileInput");
     const uploadPreview = document.getElementById("uploadPreview");
@@ -563,19 +579,27 @@
     const primaryPct = document.getElementById("primaryPct");
     const verdictText = document.getElementById("verdictText");
     const spectrum = document.getElementById("spectrum");
+    const timelineChips = document.getElementById("timelineChips");
+    const fpsTag = document.getElementById("fpsTag");
     const errorBox = document.getElementById("errorBox");
 
+    const videoWrap = document.getElementById("videoWrap");
     const video = document.getElementById("video");
-    const webcamPreview = document.getElementById("webcamPreview");
+    const overlayCanvas = document.getElementById("overlayCanvas");
+    const captureCanvas = document.getElementById("captureCanvas");
+    const webcamSnapshot = document.getElementById("webcamSnapshot");
     const camPlaceholder = document.getElementById("camPlaceholder");
-    const canvas = document.getElementById("canvas");
-    const startCamBtn = document.getElementById("startCamBtn");
-    const captureBtn = document.getElementById("captureBtn");
-    const liveAgainBtn = document.getElementById("liveAgainBtn");
+    const heroStartCamBtn = document.getElementById("heroStartCamBtn");
+    const freezeBtn = document.getElementById("freezeBtn");
+    const resumeLiveBtn = document.getElementById("resumeLiveBtn");
     const stopCamBtn = document.getElementById("stopCamBtn");
 
     let stream = null;
+    let liveRunning = false;
+    let inFlight = false;
+    let loopTimer = null;
     let lastFile = null;
+    const timeline = [];
 
     themeBtn.onclick = () => {
       html.classList.add("theme-switching");
@@ -596,18 +620,188 @@
 
     function setTab(mode) {
       clearError();
-      const isUpload = mode === "upload";
-      tabUpload.classList.toggle("active", isUpload);
-      tabWebcam.classList.toggle("active", !isUpload);
-      tabUpload.setAttribute("aria-selected", String(isUpload));
-      tabWebcam.setAttribute("aria-selected", String(!isUpload));
-      uploadPane.classList.toggle("hidden", !isUpload);
-      webcamPane.classList.toggle("hidden", isUpload);
-      if (isUpload) stopCamera();
+      const isWebcam = mode === "webcam";
+      tabWebcam.classList.toggle("active", isWebcam);
+      tabUpload.classList.toggle("active", !isWebcam);
+      tabWebcam.setAttribute("aria-selected", String(isWebcam));
+      tabUpload.setAttribute("aria-selected", String(!isWebcam));
+      webcamPane.classList.toggle("hidden", !isWebcam);
+      uploadPane.classList.toggle("hidden", isWebcam);
+      if (!isWebcam) stopCamera();
     }
 
-    tabUpload.onclick = () => setTab("upload");
     tabWebcam.onclick = () => setTab("webcam");
+    tabUpload.onclick = () => setTab("upload");
+
+    async function startLiveCamera() {
+      clearError();
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+        });
+        video.srcObject = stream;
+        await video.play();
+        camPlaceholder.classList.add("hidden");
+        webcamSnapshot.classList.add("hidden");
+        videoWrap.classList.remove("hidden");
+        freezeBtn.classList.remove("hidden");
+        resumeLiveBtn.classList.add("hidden");
+        stopCamBtn.classList.remove("hidden");
+        liveRunning = true;
+        stageStatus.textContent = "Live tracking active";
+        stageStatus.className = "status-tag ok";
+        scheduleLiveFrame();
+      } catch {
+        showError("Camera access was blocked. Allow webcam permission in your browser settings.");
+      }
+    }
+
+    function stopCamera() {
+      liveRunning = false;
+      if (loopTimer) { clearTimeout(loopTimer); loopTimer = null; }
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop());
+        stream = null;
+      }
+      video.srcObject = null;
+      videoWrap.classList.add("hidden");
+      webcamSnapshot.classList.add("hidden");
+      camPlaceholder.classList.remove("hidden");
+      freezeBtn.classList.add("hidden");
+      resumeLiveBtn.classList.add("hidden");
+      stopCamBtn.classList.add("hidden");
+      const ctx = overlayCanvas.getContext("2d");
+      ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+    }
+
+    heroStartCamBtn.onclick = startLiveCamera;
+    stopCamBtn.onclick = () => {
+      stopCamera();
+      stageStatus.textContent = "Camera stopped";
+      stageStatus.className = "status-tag";
+    };
+
+    freezeBtn.onclick = async () => {
+      liveRunning = false;
+      if (loopTimer) { clearTimeout(loopTimer); loopTimer = null; }
+      if (!video.videoWidth) return;
+      captureCanvas.width = video.videoWidth;
+      captureCanvas.height = video.videoHeight;
+      captureCanvas.getContext("2d").drawImage(video, 0, 0);
+      const dataUrl = captureCanvas.toDataURL("image/jpeg", 0.9);
+      const started = performance.now();
+      const res = await fetch("/api/predict-frame", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          image_base64: dataUrl,
+          apply_clahe: claheToggle.checked,
+          include_annotated: true,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        videoWrap.classList.add("hidden");
+        webcamSnapshot.src = data.annotated_image;
+        webcamSnapshot.classList.remove("hidden");
+        freezeBtn.classList.add("hidden");
+        resumeLiveBtn.classList.remove("hidden");
+        stageStatus.textContent = "Snapshot frozen";
+        stageStatus.className = "status-tag";
+        renderReadout(data, Math.round(performance.now() - started));
+      }
+    };
+
+    resumeLiveBtn.onclick = () => {
+      webcamSnapshot.classList.add("hidden");
+      videoWrap.classList.remove("hidden");
+      resumeLiveBtn.classList.add("hidden");
+      freezeBtn.classList.remove("hidden");
+      liveRunning = true;
+      stageStatus.textContent = "Live tracking active";
+      stageStatus.className = "status-tag ok";
+      scheduleLiveFrame();
+    };
+
+    function scheduleLiveFrame() {
+      if (!liveRunning) return;
+      loopTimer = setTimeout(analyzeLiveFrame, 320);
+    }
+
+    async function analyzeLiveFrame() {
+      if (!liveRunning || inFlight || !video.videoWidth) {
+        scheduleLiveFrame();
+        return;
+      }
+      inFlight = true;
+      const targetW = 480;
+      const scale = targetW / video.videoWidth;
+      const targetH = Math.round(video.videoHeight * scale);
+      captureCanvas.width = targetW;
+      captureCanvas.height = targetH;
+      captureCanvas.getContext("2d").drawImage(video, 0, 0, targetW, targetH);
+      const dataUrl = captureCanvas.toDataURL("image/jpeg", 0.78);
+      const started = performance.now();
+
+      try {
+        const res = await fetch("/api/predict-frame", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            image_base64: dataUrl,
+            apply_clahe: claheToggle.checked,
+            include_annotated: false,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && liveRunning) {
+          const ms = Math.round(performance.now() - started);
+          drawLiveOverlay(data);
+          renderReadout(data, ms);
+        }
+      } catch {
+        // Keep loop resilient across transient frame hiccups
+      } finally {
+        inFlight = false;
+        scheduleLiveFrame();
+      }
+    }
+
+    function drawLiveOverlay(data) {
+      const vw = video.clientWidth;
+      const vh = video.clientHeight;
+      if (!vw || !vh || !data.image_size) return;
+
+      overlayCanvas.width = vw;
+      overlayCanvas.height = vh;
+      const ctx = overlayCanvas.getContext("2d");
+      ctx.clearRect(0, 0, vw, vh);
+
+      const scaleX = vw / data.image_size.width;
+      const scaleY = vh / data.image_size.height;
+      const strokeColor = data.used_fallback_crop ? "#f59e0b" : "#10b981";
+
+      for (const item of data.results) {
+        const { x, y, w, h } = item.box;
+        const rx = x * scaleX;
+        const ry = y * scaleY;
+        const rw = w * scaleX;
+        const rh = h * scaleY;
+
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(rx, ry, rw, rh);
+
+        const label = `${item.emotion.toUpperCase()}  ${item.confidence.toFixed(0)}%`;
+        ctx.font = "600 13px 'JetBrains Mono', monospace";
+        const tw = ctx.measureText(label).width + 16;
+        const ty = Math.max(26, ry - 8);
+        ctx.fillStyle = strokeColor;
+        ctx.fillRect(rx, ty - 20, tw, 22);
+        ctx.fillStyle = "#042f2e";
+        ctx.fillText(label, rx + 8, ty - 5);
+      }
+    }
 
     dropzone.onclick = () => fileInput.click();
     changePhotoBtn.onclick = () => fileInput.click();
@@ -626,131 +820,54 @@
       lastFile = file;
       stageStatus.textContent = "Running inference...";
       stageStatus.className = "status-tag";
-
       const form = new FormData();
       form.append("file", file);
       form.append("apply_clahe", String(claheToggle.checked));
+      const started = performance.now();
 
       try {
         const res = await fetch("/api/predict", { method: "POST", body: form });
         const data = await res.json();
         if (!res.ok) {
           showError(data.detail || "Could not analyze that image.");
-          stageStatus.textContent = "Analysis failed";
           return;
         }
         dropzone.classList.add("hidden");
         uploadPreview.src = data.annotated_image;
         uploadPreview.classList.remove("hidden");
         changePhotoBtn.classList.remove("hidden");
-        renderReadout(data);
+        renderReadout(data, Math.round(performance.now() - started));
       } catch {
         showError("Could not reach the local server. Make sure app.py is running.");
       }
     }
 
-    startCamBtn.onclick = async () => {
-      clearError();
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
-        video.srcObject = stream;
-        video.classList.remove("hidden");
-        webcamPreview.classList.add("hidden");
-        camPlaceholder.classList.add("hidden");
-        startCamBtn.classList.add("hidden");
-        captureBtn.classList.remove("hidden");
-        liveAgainBtn.classList.add("hidden");
-        stopCamBtn.classList.remove("hidden");
-        stageStatus.textContent = "Camera live";
-        stageStatus.className = "status-tag ok";
-      } catch {
-        showError("Camera access was blocked. Allow webcam permission in your browser settings.");
-      }
-    };
-
-    function stopCamera() {
-      if (stream) {
-        stream.getTracks().forEach((t) => t.stop());
-        stream = null;
-      }
-      video.srcObject = null;
-      video.classList.add("hidden");
-      webcamPreview.classList.add("hidden");
-      camPlaceholder.classList.remove("hidden");
-      startCamBtn.classList.remove("hidden");
-      captureBtn.classList.add("hidden");
-      liveAgainBtn.classList.add("hidden");
-      stopCamBtn.classList.add("hidden");
-    }
-    stopCamBtn.onclick = () => {
-      stopCamera();
-      stageStatus.textContent = "Camera stopped";
-      stageStatus.className = "status-tag";
-    };
-
-    liveAgainBtn.onclick = () => {
-      webcamPreview.classList.add("hidden");
-      video.classList.remove("hidden");
-      liveAgainBtn.classList.add("hidden");
-      captureBtn.classList.remove("hidden");
-    };
-
-    captureBtn.onclick = async () => {
-      if (!video.videoWidth) return;
-      clearError();
-      stageStatus.textContent = "Analyzing frame...";
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      canvas.getContext("2d").drawImage(video, 0, 0);
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
-
-      try {
-        const res = await fetch("/api/predict-frame", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ image_base64: dataUrl, apply_clahe: claheToggle.checked }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showError(data.detail || "Frame analysis failed.");
-          return;
-        }
-        video.classList.add("hidden");
-        webcamPreview.src = data.annotated_image;
-        webcamPreview.classList.remove("hidden");
-        captureBtn.classList.add("hidden");
-        liveAgainBtn.classList.remove("hidden");
-        renderReadout(data);
-      } catch {
-        showError("Could not reach the local server.");
-      }
-    };
-
-    function renderReadout(data) {
+    function renderReadout(data, ms) {
       emptyReadout.classList.add("hidden");
       resultReadout.classList.remove("hidden");
 
       const pct = Number(data.primary_confidence || 0);
       const band = pct >= 70 ? "High confidence" : pct >= 45 ? "Moderate confidence" : "Low confidence";
-      const cropLabel = data.used_fallback_crop
-        ? "Center crop analyzed (no frontal face box found)"
-        : `${data.faces_detected} face detected`;
 
-      stageStatus.textContent = cropLabel;
-      stageStatus.className = data.used_fallback_crop ? "status-tag warn" : "status-tag ok";
+      if (!liveRunning) {
+        stageStatus.textContent = data.used_fallback_crop
+          ? "Center crop analyzed"
+          : `${data.faces_detected} face detected`;
+        stageStatus.className = data.used_fallback_crop ? "status-tag warn" : "status-tag ok";
+      }
 
       confidenceTag.textContent = band;
       confidenceTag.className = pct >= 70 ? "status-tag ok" : "status-tag warn";
+      fpsTag.textContent = `${ms} ms`;
 
       primaryEmotion.textContent = data.primary_emotion;
       primaryPct.textContent = `${pct.toFixed(1)}%`;
       verdictText.textContent = data.grayscale_clahe
-        ? "Evaluated on 64x64 grayscale face crop with CLAHE contrast normalization."
-        : "Evaluated on standard 64x64 grayscale face crop.";
+        ? "64x64 grayscale + CLAHE contrast normalization active."
+        : "Standard 64x64 grayscale inference active.";
 
       const scores = data.results[0].scores;
-      const entries = Object.entries(scores);
-      spectrum.innerHTML = entries
+      spectrum.innerHTML = Object.entries(scores)
         .map(([label, val], idx) => `
           <div class="spec-row ${idx === 0 ? "top" : ""}">
             <div class="spec-meta">
@@ -762,6 +879,12 @@
             </div>
           </div>
         `).join("");
+
+      timeline.unshift(`${data.primary_emotion} ${pct.toFixed(0)}%`);
+      if (timeline.length > 8) timeline.pop();
+      timelineChips.innerHTML = timeline
+        .map((entry) => `<span class="tl-chip">${entry}</span>`)
+        .join("");
     }
   </script>
 </body>

@@ -36,6 +36,7 @@ def get_detector() -> EmotionDetector:
 class FramePayload(BaseModel):
     image_base64: str
     apply_clahe: bool = True
+    include_annotated: bool = True
 
 
 @app.get("/")
@@ -74,7 +75,9 @@ def predict_webcam_frame(payload: FramePayload) -> dict[str, object]:
     try:
         image_bytes = base64.b64decode(raw)
         return get_detector().analyze_image_bytes(
-            image_bytes, apply_clahe=payload.apply_clahe
+            image_bytes,
+            apply_clahe=payload.apply_clahe,
+            include_annotated=payload.include_annotated,
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Invalid webcam frame: {exc}") from exc
