@@ -1,63 +1,194 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vision — Live Emotion Studio</title>
-  <meta name="description" content="Full-viewport facial emotion detector with Face-ID corner brackets, 5-point landmarks, TTA, and grayscale CLAHE normalization." />
+  <title>Vision — Facial Emotion Studio</title>
+  <meta name="description" content="Real-time facial emotion detection with pre-trained FERPlus ONNX, horizontal-flip TTA, 5-point YuNet landmarks, and grayscale CLAHE normalization." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #050507;
-      --glass: rgba(20, 20, 24, 0.72);
-      --glass-strong: rgba(28, 28, 34, 0.86);
-      --hairline: rgba(255, 255, 255, 0.14);
-      --ink: #f5f5f7;
-      --ink-muted: #a1a1a6;
-      --accent: #30d158;
-      --accent-ink: #021c09;
-      --accent-soft: rgba(48, 209, 88, 0.18);
-      --warn: #ffd60a;
+      --canvas: #f2f4f7;
+      --bezel: rgba(15, 23, 42, 0.045);
+      --bezel-border: rgba(15, 23, 42, 0.08);
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --hairline: rgba(15, 23, 42, 0.09);
+      --hairline-strong: rgba(15, 23, 42, 0.16);
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --ink-faint: #64748b;
+      --accent: #059669;
+      --accent-ink: #ffffff;
+      --accent-soft: rgba(5, 150, 105, 0.10);
+      --warn: #d97706;
+      --shadow-soft: 0 14px 36px -14px rgba(15, 23, 42, 0.12), 0 2px 6px -1px rgba(15, 23, 42, 0.05);
       --ease: cubic-bezier(0.23, 1, 0.32, 1);
-      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", system-ui, sans-serif;
-      --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, monospace;
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, monospace;
     }
 
     * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100dvh;
-      overflow: hidden;
-      background: var(--bg);
-      color: var(--ink);
+    html, body { margin: 0; padding: 0; overflow-x: hidden; }
+    body {
       font-family: var(--font-sans);
+      background: var(--canvas);
+      color: var(--ink);
+      line-height: 1.5;
       -webkit-font-smoothing: antialiased;
+      min-height: 100dvh;
     }
 
-    /* Full-Viewport Camera / Photo Stage */
-    .viewport {
+    /* Clean Non-Overlapping Top Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(242, 244, 247, 0.84);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid var(--hairline);
+    }
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 0.98rem;
+      letter-spacing: -0.02em;
+    }
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--hairline-strong);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+    }
+    .status-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--ink-faint); }
+    .status-dot.live { background: var(--accent); }
+
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    .intro {
+      margin-bottom: 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.65rem, 3vw, 2.25rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+    }
+    .sub { margin: 0; color: var(--ink-muted); font-size: 0.95rem; max-width: 58ch; }
+
+    .seg {
+      display: inline-flex;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--bezel);
+      border: 1px solid var(--bezel-border);
+    }
+    .seg-btn {
+      min-height: 36px;
+      padding: 0 16px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 160ms var(--ease), color 160ms var(--ease);
+    }
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Clean Responsive Grid: Stacks cleanly on iPhone & iPad, side-by-side on Desktop */
+    .layout {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1020px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    /* Sculpted Double-Bezel Frame */
+    .bezel {
+      background: var(--bezel);
+      border: 1px solid var(--bezel-border);
+      border-radius: 26px;
+      padding: 7px;
+      box-shadow: var(--shadow-soft);
+    }
+    .core {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 19px;
+      padding: 18px;
+    }
+
+    .stage {
       position: relative;
       width: 100%;
-      height: 100dvh;
+      aspect-ratio: 16 / 10;
+      background: #0f172a;
+      border-radius: 14px;
+      overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: radial-gradient(circle at 50% 45%, #121318 0%, #050507 72%);
+    }
+    @media (max-width: 640px) {
+      .stage { aspect-ratio: 4 / 3; }
+      .core { padding: 14px; }
     }
 
-    .media-stage {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
+    .video-wrap { position: relative; width: 100%; height: 100%; }
     video {
       width: 100%;
       height: 100%;
@@ -65,11 +196,12 @@
       transform: scaleX(-1);
       display: block;
     }
-    .photo-preview {
-      max-width: 100%;
-      max-height: 100%;
+    .preview-img {
+      width: 100%;
+      height: 100%;
       object-fit: contain;
       display: block;
+      background: #0f172a;
     }
     #overlayCanvas {
       position: absolute;
@@ -79,346 +211,287 @@
       pointer-events: none;
     }
 
-    /* Centered Empty Camera Launch View */
-    .launch-center {
-      position: relative;
-      z-index: 10;
+    .stage-empty {
+      padding: 28px 20px;
       text-align: center;
-      padding: 32px 24px;
-      max-width: 440px;
+      color: #cbd5e1;
+      max-width: 38ch;
     }
-    .aperture-ring {
-      width: 72px;
-      height: 72px;
-      margin: 0 auto 20px;
-      border-radius: 22px;
-      background: var(--glass);
-      border: 1px solid var(--hairline);
-      display: grid;
-      place-items: center;
-      color: var(--accent);
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
-    }
-    .launch-center h1 {
-      margin: 0 0 8px;
-      font-size: 1.9rem;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-    }
-    .launch-center p {
-      margin: 0 0 24px;
-      color: var(--ink-muted);
-      font-size: 0.94rem;
-      line-height: 1.55;
-    }
-    .launch-btns { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
-
-    /* Top Center Dynamic Island HUD */
-    .top-hud {
-      position: fixed;
-      top: 18px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 30;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 16px;
-      border-radius: 999px;
-      background: var(--glass);
-      backdrop-filter: saturate(180%) blur(24px);
-      -webkit-backdrop-filter: saturate(180%) blur(24px);
-      border: 1px solid var(--hairline);
-      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
-      white-space: nowrap;
-    }
-    .live-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 999px;
-      background: var(--ink-muted);
-      transition: background-color 200ms var(--ease);
-    }
-    .live-dot.on { background: var(--accent); }
-    .hud-emotion {
-      font-weight: 700;
-      font-size: 0.92rem;
-      letter-spacing: -0.01em;
-      text-transform: capitalize;
-    }
-    .hud-meta {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 0.78rem;
-      color: var(--ink-muted);
-    }
-
-    /* Top-Right Telemetry Drawer Toggle */
-    .hud-corner-btn {
-      position: fixed;
-      top: 18px;
-      right: 18px;
-      z-index: 35;
-      min-height: 38px;
-      padding: 0 14px;
-      border-radius: 999px;
-      background: var(--glass);
-      backdrop-filter: saturate(180%) blur(20px);
-      -webkit-backdrop-filter: saturate(180%) blur(20px);
-      border: 1px solid var(--hairline);
-      color: var(--ink);
-      font: inherit;
-      font-size: 0.82rem;
+    .stage-empty h2 {
+      margin: 0 0 6px;
+      color: #ffffff;
+      font-size: 1.15rem;
       font-weight: 600;
-      cursor: pointer;
-      transition: transform 120ms var(--ease), border-color 150ms var(--ease);
     }
-    .hud-corner-btn:active { transform: scale(0.96); }
+    .stage-empty p { margin: 0 0 18px; font-size: 0.88rem; }
 
-    /* Floating Glass Telemetry Drawer (Right Side) */
-    .telemetry-drawer {
-      position: fixed;
-      top: 70px;
-      right: 18px;
-      bottom: 92px;
-      width: 288px;
-      z-index: 25;
-      padding: 18px;
-      border-radius: 24px;
-      background: var(--glass);
-      backdrop-filter: saturate(180%) blur(26px);
-      -webkit-backdrop-filter: saturate(180%) blur(26px);
-      border: 1px solid var(--hairline);
-      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.42);
+    .dropzone {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: var(--surface-soft);
+      color: var(--ink);
       display: flex;
       flex-direction: column;
-      overflow-y: auto;
-      transition: transform 240ms var(--ease), opacity 200ms var(--ease);
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      cursor: pointer;
+      font: inherit;
     }
-    .telemetry-drawer.closed {
-      transform: translateX(320px);
-      opacity: 0;
-      pointer-events: none;
-    }
-    .drawer-top {
+    .dropzone:hover { background: var(--accent-soft); }
+
+    /* Responsive Wrapping Control Bar (Never clips on iPhone!) */
+    .controls {
+      margin-top: 14px;
       display: flex;
-      align-items: baseline;
+      flex-wrap: wrap;
+      align-items: center;
       justify-content: space-between;
+      gap: 10px;
+    }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .btn {
+      min-height: 40px;
+      padding: 0 16px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      font: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      white-space: nowrap;
+      transition: transform 120ms var(--ease), background-color 150ms var(--ease), border-color 150ms var(--ease);
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:focus-visible, .seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); }
+    .btn-secondary { background: var(--surface-soft); color: var(--ink); border-color: var(--hairline-strong); }
+    .btn-secondary.active { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+
+    /* Telemetry Core */
+    .mood-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
       padding-bottom: 14px;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
       border-bottom: 1px solid var(--hairline);
     }
-    .drawer-emotion {
+    .emotion-title {
       margin: 0;
-      font-size: 1.55rem;
+      font-size: 1.8rem;
       font-weight: 700;
-      letter-spacing: -0.025em;
+      letter-spacing: -0.03em;
       text-transform: capitalize;
+      line-height: 1.1;
     }
-    .drawer-pct {
+    .mood-sub { margin: 4px 0 0; font-size: 0.84rem; color: var(--ink-muted); }
+    .pct {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: 1.25rem;
+      font-size: 1.45rem;
       font-weight: 600;
       color: var(--accent);
     }
-    .drawer-mood {
-      margin: 2px 0 0;
-      font-size: 0.8rem;
-      color: var(--ink-muted);
-    }
 
-    .bars { display: flex; flex-direction: column; gap: 9px; flex: 1; }
+    .bars { display: flex; flex-direction: column; gap: 10px; }
     .bar-row { display: flex; flex-direction: column; gap: 4px; }
-    .bar-meta { display: flex; justify-content: space-between; font-size: 0.8rem; }
+    .bar-meta { display: flex; justify-content: space-between; font-size: 0.84rem; }
     .bar-name { text-transform: capitalize; font-weight: 500; }
     .bar-val { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-muted); }
-    .bar-track { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
-    .bar-fill { height: 100%; border-radius: 999px; background: rgba(255, 255, 255, 0.36); transition: width 200ms var(--ease); }
+    .bar-track { height: 7px; border-radius: 999px; background: var(--canvas); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: #cbd5e1; transition: width 200ms var(--ease); }
     .bar-row.top .bar-fill { background: var(--accent); }
     .bar-row.top .bar-val { color: var(--accent); font-weight: 600; }
 
-    .spark-wrap {
-      margin-top: 14px;
-      padding-top: 12px;
+    .spark-box {
+      margin-top: 18px;
+      padding-top: 14px;
       border-top: 1px solid var(--hairline);
     }
     .spark-head {
       display: flex;
       justify-content: space-between;
-      font-size: 0.74rem;
+      font-size: 0.78rem;
       color: var(--ink-muted);
-      margin-bottom: 6px;
       font-weight: 600;
+      margin-bottom: 8px;
     }
     .spark-svg {
       width: 100%;
-      height: 38px;
+      height: 44px;
       display: block;
-      background: rgba(0, 0, 0, 0.28);
+      background: var(--surface-soft);
+      border: 1px solid var(--hairline);
       border-radius: 10px;
       padding: 4px;
     }
 
-    /* Bottom Floating Glass Control Dock */
-    .dock {
-      position: fixed;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 30;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 10px;
-      border-radius: 999px;
-      background: var(--glass-strong);
-      backdrop-filter: saturate(180%) blur(24px);
-      -webkit-backdrop-filter: saturate(180%) blur(24px);
-      border: 1px solid var(--hairline);
-      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
-      max-width: calc(100vw - 24px);
-      overflow-x: auto;
-    }
-
-    .btn {
-      min-height: 38px;
-      padding: 0 16px;
-      border-radius: 999px;
-      border: 1px solid transparent;
-      font: inherit;
-      font-size: 0.84rem;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: transform 110ms var(--ease), background-color 150ms var(--ease), opacity 150ms var(--ease);
-    }
-    .btn:active { transform: scale(0.95); }
-    .btn:focus-visible, .hud-corner-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .btn-primary { background: var(--accent); color: var(--accent-ink); }
-    .btn-ghost { background: rgba(255, 255, 255, 0.08); color: var(--ink); border-color: var(--hairline); }
-    .btn-ghost.active { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
-
-    .error-toast {
-      position: fixed;
-      bottom: 84px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 40;
-      padding: 10px 16px;
-      border-radius: 999px;
-      background: rgba(255, 59, 48, 0.9);
-      color: #ffffff;
-      font-size: 0.84rem;
-      font-weight: 600;
+    .error-msg {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(220, 38, 38, 0.09);
+      color: #b91c1c;
+      font-size: 0.86rem;
     }
     .hidden { display: none !important; }
-
-    @media (max-width: 720px) {
-      .telemetry-drawer { width: calc(100vw - 32px); right: 16px; top: auto; bottom: 82px; max-height: 46dvh; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { transition: none !important; animation: none !important; }
-    }
   </style>
 </head>
 <body>
-  <div class="top-hud" role="status" aria-live="polite">
-    <span class="live-dot" id="liveDot"></span>
-    <span class="hud-emotion" id="hudEmotion">Vision Studio</span>
-    <span class="hud-meta" id="hudMeta">FERPlus TTA · Ready</span>
-  </div>
-
-  <button class="hud-corner-btn" id="drawerToggleBtn" type="button">Telemetry</button>
-
-  <main class="viewport">
-    <div class="launch-center" id="launchView">
-      <div class="aperture-ring" aria-hidden="true">
-        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 8V6a2 2 0 0 1 2-2h2" />
-          <path d="M4 16v2a2 2 0 0 0 2 2h2" />
-          <path d="M16 4h2a2 2 0 0 1 2 2v2" />
-          <path d="M16 20h2a2 2 0 0 0 2-2v-2" />
-          <circle cx="12" cy="11" r="3" />
-          <path d="M8.5 16.5a5 5 0 0 1 7 0" />
-        </svg>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 8V6a2 2 0 0 1 2-2h2" /><path d="M4 16v2a2 2 0 0 0 2 2h2" />
+            <path d="M16 4h2a2 2 0 0 1 2 2v2" /><path d="M16 20h2a2 2 0 0 0 2-2v-2" />
+            <circle cx="12" cy="11" r="3" /><path d="M8.5 16.5a5 5 0 0 1 7 0" />
+          </svg>
+        </span>
+        <span>Vision Studio</span>
       </div>
-      <h1>Live Facial Emotion Studio</h1>
-      <p>Full-viewport optical tracking with horizontal-flip TTA, 5-point YuNet landmarks, and grayscale CLAHE normalization.</p>
-      <div class="launch-btns">
-        <button class="btn btn-primary" id="heroStartBtn" type="button">Start Live Camera</button>
-        <button class="btn btn-ghost" id="heroUploadBtn" type="button">Upload Photo</button>
+      <span class="status-chip">
+        <span class="status-dot" id="liveDot"></span>
+        <span id="statusText">FERPlus TTA · Ready</span>
+      </span>
+    </div>
+  </header>
+
+  <main>
+    <div class="intro">
+      <div>
+        <h1>Facial Emotion Detection</h1>
+        <p class="sub">Real-time facial tracking with 5-point landmarks, horizontal-flip TTA, and grayscale CLAHE normalization.</p>
+      </div>
+      <div class="seg" role="tablist" aria-label="Input mode">
+        <button class="seg-btn active" id="tabWebcam" type="button">Live Camera</button>
+        <button class="seg-btn" id="tabUpload" type="button">Upload Photo</button>
       </div>
     </div>
 
-    <div class="media-stage hidden" id="mediaStage">
-      <video id="video" autoplay playsinline muted class="hidden"></video>
-      <canvas id="overlayCanvas" class="hidden"></canvas>
-      <img id="photoPreview" class="photo-preview hidden" alt="Annotated facial emotion detection" />
+    <div class="layout">
+      <div class="bezel">
+        <section class="core" aria-label="Optical stage">
+          <div id="webcamPane">
+            <div class="stage">
+              <div class="video-wrap hidden" id="videoWrap">
+                <video id="video" autoplay playsinline muted></video>
+                <canvas id="overlayCanvas"></canvas>
+              </div>
+              <img id="snapshotImg" class="preview-img hidden" alt="Frozen emotion snapshot" />
+              <div id="camEmpty" class="stage-empty">
+                <h2>Ready for live detection</h2>
+                <p>Start your camera to track expressions continuously with smoothed probabilities and facial landmarks.</p>
+                <button class="btn btn-primary" id="heroStartBtn" type="button">Start Live Camera</button>
+              </div>
+              <canvas id="captureCanvas" class="hidden"></canvas>
+            </div>
+            <div class="controls">
+              <div class="btn-group">
+                <button class="btn btn-primary hidden" id="freezeBtn" type="button">Freeze Frame</button>
+                <button class="btn btn-secondary hidden" id="stopBtn" type="button">Stop</button>
+              </div>
+              <div class="btn-group">
+                <button class="btn btn-secondary active" id="claheBtn" type="button">CLAHE Grayscale</button>
+                <button class="btn btn-secondary active" id="landmarkBtn" type="button">Landmarks</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="uploadPane" class="hidden">
+            <div class="stage">
+              <button class="dropzone" id="dropzone" type="button">
+                <strong style="font-size:1rem; margin-bottom:4px;">Drop a portrait or click to choose</strong>
+                <span style="font-size:0.86rem; color:var(--ink-muted);">JPG, PNG, or WEBP evaluated locally with TTA + CLAHE</span>
+              </button>
+              <img id="uploadPreview" class="preview-img hidden" alt="Annotated photo result" />
+              <input type="file" id="fileInput" accept="image/*" class="hidden" />
+            </div>
+            <div class="controls">
+              <span style="font-size:0.84rem; color:var(--ink-muted);">Evaluates 64x64 grayscale crops with horizontal-flip TTA.</span>
+              <button class="btn btn-secondary hidden" id="changePhotoBtn" type="button">Choose Another</button>
+            </div>
+          </div>
+
+          <div id="errorBox" class="error-msg hidden" role="alert"></div>
+        </section>
+      </div>
+
+      <div class="bezel">
+        <aside class="core" aria-label="Emotion readout">
+          <div id="emptyReadout" style="padding:28px 8px; text-align:center; color:var(--ink-muted); font-size:0.9rem;">
+            <strong style="display:block; color:var(--ink); margin-bottom:4px;">Waiting for face signal</strong>
+            Start the camera or upload a photo to inspect all eight emotion probabilities.
+          </div>
+
+          <div id="resultReadout" class="hidden">
+            <div class="mood-head">
+              <div>
+                <h2 class="emotion-title" id="primaryEmotion">Neutral</h2>
+                <p class="mood-sub" id="moodSub">Balanced · Calm</p>
+              </div>
+              <span class="pct" id="primaryPct">0.0%</span>
+            </div>
+
+            <div class="bars" id="bars"></div>
+
+            <div class="spark-box">
+              <div class="spark-head">
+                <span>Confidence Stability</span>
+                <span id="latencyLabel" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums;">0 ms</span>
+              </div>
+              <svg class="spark-svg" viewBox="0 0 260 40" preserveAspectRatio="none">
+                <polyline id="sparkLine" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="" />
+              </svg>
+            </div>
+          </div>
+        </aside>
+      </div>
     </div>
-    <canvas id="captureCanvas" class="hidden"></canvas>
-    <input type="file" id="fileInput" accept="image/*" class="hidden" />
   </main>
 
-  <aside class="telemetry-drawer closed" id="telemetryDrawer" aria-label="Emotion telemetry">
-    <div class="drawer-top">
-      <div>
-        <h2 class="drawer-emotion" id="drawerEmotion">Neutral</h2>
-        <p class="drawer-mood" id="drawerMood">Balanced · Calm</p>
-      </div>
-      <span class="drawer-pct" id="drawerPct">0.0%</span>
-    </div>
-    <div class="bars" id="bars"></div>
-    <div class="spark-wrap">
-      <div class="spark-head">
-        <span>Stability</span>
-        <span id="latencyText" style="font-family:var(--font-mono);">0 ms</span>
-      </div>
-      <svg class="spark-svg" viewBox="0 0 240 34" preserveAspectRatio="none">
-        <polyline id="sparkLine" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="" />
-      </svg>
-    </div>
-  </aside>
-
-  <div class="dock" role="toolbar" aria-label="Camera controls">
-    <button class="btn btn-primary" id="dockCamBtn" type="button">Start Camera</button>
-    <button class="btn btn-ghost hidden" id="freezeBtn" type="button">Freeze</button>
-    <button class="btn btn-ghost" id="dockUploadBtn" type="button">Upload Photo</button>
-    <button class="btn btn-ghost active" id="claheBtn" type="button">CLAHE</button>
-    <button class="btn btn-ghost active" id="landmarkBtn" type="button">Landmarks</button>
-  </div>
-
-  <div class="error-toast hidden" id="errorToast" role="alert"></div>
-
   <script>
-    const launchView = document.getElementById("launchView");
-    const mediaStage = document.getElementById("mediaStage");
+    const tabWebcam = document.getElementById("tabWebcam");
+    const tabUpload = document.getElementById("tabUpload");
+    const webcamPane = document.getElementById("webcamPane");
+    const uploadPane = document.getElementById("uploadPane");
+    const liveDot = document.getElementById("liveDot");
+    const statusText = document.getElementById("statusText");
+
+    const videoWrap = document.getElementById("videoWrap");
     const video = document.getElementById("video");
     const overlayCanvas = document.getElementById("overlayCanvas");
     const captureCanvas = document.getElementById("captureCanvas");
-    const photoPreview = document.getElementById("photoPreview");
-    const fileInput = document.getElementById("fileInput");
-
-    const liveDot = document.getElementById("liveDot");
-    const hudEmotion = document.getElementById("hudEmotion");
-    const hudMeta = document.getElementById("hudMeta");
-    const telemetryDrawer = document.getElementById("telemetryDrawer");
-    const drawerToggleBtn = document.getElementById("drawerToggleBtn");
-    const drawerEmotion = document.getElementById("drawerEmotion");
-    const drawerMood = document.getElementById("drawerMood");
-    const drawerPct = document.getElementById("drawerPct");
-    const bars = document.getElementById("bars");
-    const latencyText = document.getElementById("latencyText");
-    const sparkLine = document.getElementById("sparkLine");
-
+    const snapshotImg = document.getElementById("snapshotImg");
+    const camEmpty = document.getElementById("camEmpty");
     const heroStartBtn = document.getElementById("heroStartBtn");
-    const heroUploadBtn = document.getElementById("heroUploadBtn");
-    const dockCamBtn = document.getElementById("dockCamBtn");
     const freezeBtn = document.getElementById("freezeBtn");
-    const dockUploadBtn = document.getElementById("dockUploadBtn");
+    const stopBtn = document.getElementById("stopBtn");
     const claheBtn = document.getElementById("claheBtn");
     const landmarkBtn = document.getElementById("landmarkBtn");
-    const errorToast = document.getElementById("errorToast");
+
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const uploadPreview = document.getElementById("uploadPreview");
+    const changePhotoBtn = document.getElementById("changePhotoBtn");
+    const emptyReadout = document.getElementById("emptyReadout");
+    const resultReadout = document.getElementById("resultReadout");
+    const primaryEmotion = document.getElementById("primaryEmotion");
+    const moodSub = document.getElementById("moodSub");
+    const primaryPct = document.getElementById("primaryPct");
+    const bars = document.getElementById("bars");
+    const latencyLabel = document.getElementById("latencyLabel");
+    const sparkLine = document.getElementById("sparkLine");
+    const errorBox = document.getElementById("errorBox");
 
     let stream = null;
     let liveRunning = false;
@@ -430,40 +503,44 @@
     let emaScores = null;
     const confHistory = [];
 
-    function toast(msg) {
-      errorToast.textContent = msg;
-      errorToast.classList.remove("hidden");
-      setTimeout(() => errorToast.classList.add("hidden"), 3500);
-    }
+    function showError(msg) { errorBox.textContent = msg; errorBox.classList.remove("hidden"); }
+    function clearError() { errorBox.classList.add("hidden"); }
 
-    drawerToggleBtn.onclick = () => telemetryDrawer.classList.toggle("closed");
+    function setTab(mode) {
+      clearError();
+      const isCam = mode === "webcam";
+      tabWebcam.classList.toggle("active", isCam);
+      tabUpload.classList.toggle("active", !isCam);
+      webcamPane.classList.toggle("hidden", !isCam);
+      uploadPane.classList.toggle("hidden", isCam);
+      if (!isCam) stopCamera();
+    }
+    tabWebcam.onclick = () => setTab("webcam");
+    tabUpload.onclick = () => setTab("upload");
+
     claheBtn.onclick = () => { applyClahe = !applyClahe; claheBtn.classList.toggle("active", applyClahe); };
     landmarkBtn.onclick = () => { showLandmarks = !showLandmarks; landmarkBtn.classList.toggle("active", showLandmarks); };
 
     async function startCamera() {
+      clearError();
       emaScores = null;
       frozen = false;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
-        });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 600 } } });
         video.srcObject = stream;
         await video.play();
-        launchView.classList.add("hidden");
-        mediaStage.classList.remove("hidden");
-        photoPreview.classList.add("hidden");
-        video.classList.remove("hidden");
-        overlayCanvas.classList.remove("hidden");
+        camEmpty.classList.add("hidden");
+        snapshotImg.classList.add("hidden");
+        videoWrap.classList.remove("hidden");
         freezeBtn.classList.remove("hidden");
-        freezeBtn.textContent = "Freeze";
-        dockCamBtn.textContent = "Stop Camera";
-        dockCamBtn.className = "btn btn-ghost";
-        liveDot.classList.add("on");
+        freezeBtn.textContent = "Freeze Frame";
+        stopBtn.classList.remove("hidden");
+        liveDot.classList.add("live");
+        statusText.textContent = "Live Tracking";
         liveRunning = true;
-        if (window.innerWidth > 780) telemetryDrawer.classList.remove("closed");
         scheduleFrame();
       } catch {
-        toast("Camera permission blocked. Allow camera access in your browser.");
+        showError("Camera access was blocked. Allow webcam permission in your browser.");
       }
     }
 
@@ -474,33 +551,27 @@
       if (loopTimer) { clearTimeout(loopTimer); loopTimer = null; }
       if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
       video.srcObject = null;
-      video.classList.add("hidden");
-      overlayCanvas.classList.add("hidden");
-      photoPreview.classList.add("hidden");
-      mediaStage.classList.add("hidden");
-      launchView.classList.remove("hidden");
+      videoWrap.classList.add("hidden");
+      snapshotImg.classList.add("hidden");
+      camEmpty.classList.remove("hidden");
       freezeBtn.classList.add("hidden");
-      dockCamBtn.textContent = "Start Camera";
-      dockCamBtn.className = "btn btn-primary";
-      liveDot.classList.remove("on");
-      hudEmotion.textContent = "Vision Studio";
-      hudMeta.textContent = "FERPlus TTA · Ready";
+      stopBtn.classList.add("hidden");
+      liveDot.classList.remove("live");
+      statusText.textContent = "FERPlus TTA · Ready";
     }
 
     heroStartBtn.onclick = startCamera;
-    dockCamBtn.onclick = () => (stream ? stopCamera() : startCamera());
-    heroUploadBtn.onclick = () => fileInput.click();
-    dockUploadBtn.onclick = () => fileInput.click();
+    stopBtn.onclick = stopCamera;
 
     freezeBtn.onclick = async () => {
       if (!stream) return;
       if (frozen) {
         frozen = false;
-        photoPreview.classList.add("hidden");
-        video.classList.remove("hidden");
-        overlayCanvas.classList.remove("hidden");
-        freezeBtn.textContent = "Freeze";
-        liveDot.classList.add("on");
+        snapshotImg.classList.add("hidden");
+        videoWrap.classList.remove("hidden");
+        freezeBtn.textContent = "Freeze Frame";
+        liveDot.classList.add("live");
+        statusText.textContent = "Live Tracking";
         liveRunning = true;
         scheduleFrame();
         return;
@@ -520,20 +591,17 @@
       });
       const data = await res.json();
       if (res.ok) {
-        video.classList.add("hidden");
-        overlayCanvas.classList.add("hidden");
-        photoPreview.src = data.annotated_image;
-        photoPreview.classList.remove("hidden");
+        videoWrap.classList.add("hidden");
+        snapshotImg.src = data.annotated_image;
+        snapshotImg.classList.remove("hidden");
         freezeBtn.textContent = "Resume Live";
-        liveDot.classList.remove("on");
-        renderTelemetry(data, Math.round(performance.now() - started), false);
+        liveDot.classList.remove("live");
+        statusText.textContent = "Snapshot Frozen";
+        renderReadout(data, Math.round(performance.now() - started), false);
       }
     };
 
-    function scheduleFrame() {
-      if (!liveRunning) return;
-      loopTimer = setTimeout(analyzeLiveFrame, 240);
-    }
+    function scheduleFrame() { if (liveRunning) loopTimer = setTimeout(analyzeLiveFrame, 260); }
 
     async function analyzeLiveFrame() {
       if (!liveRunning || inFlight || !video.videoWidth) { scheduleFrame(); return; }
@@ -545,7 +613,6 @@
       captureCanvas.getContext("2d").drawImage(video, 0, 0, targetW, targetH);
       const dataUrl = captureCanvas.toDataURL("image/jpeg", 0.78);
       const started = performance.now();
-
       try {
         const res = await fetch("/api/predict-frame", {
           method: "POST",
@@ -554,21 +621,16 @@
         });
         const data = await res.json();
         if (res.ok && liveRunning) {
-          drawCoverOverlay(data);
-          renderTelemetry(data, Math.round(performance.now() - started), true);
+          drawOverlay(data);
+          renderReadout(data, Math.round(performance.now() - started), true);
         }
-      } catch {} finally {
-        inFlight = false;
-        scheduleFrame();
-      }
+      } catch {} finally { inFlight = false; scheduleFrame(); }
     }
 
-    // Exact object-fit: cover coordinate mapping for mirrored video
-    function drawCoverOverlay(data) {
+    function drawOverlay(data) {
       const cw = video.clientWidth;
       const ch = video.clientHeight;
       if (!cw || !ch || !data.image_size) return;
-
       overlayCanvas.width = cw;
       overlayCanvas.height = ch;
       const ctx = overlayCanvas.getContext("2d");
@@ -577,91 +639,87 @@
       const iw = data.image_size.width;
       const ih = data.image_size.height;
       const scale = Math.max(cw / iw, ch / ih);
-      const offsetX = (cw - iw * scale) / 2;
-      const offsetY = (ch - ih * scale) / 2;
-      const color = data.used_fallback_crop ? "#ffd60a" : "#30d158";
+      const ox = (cw - iw * scale) / 2;
+      const oy = (ch - ih * scale) / 2;
+      const color = data.used_fallback_crop ? "#f59e0b" : "#10b981";
 
       for (const item of data.results) {
         const { x, y, w, h } = item.box;
-        const mx = cw - (offsetX + (x + w) * scale);
-        const my = offsetY + y * scale;
+        const mx = cw - (ox + (x + w) * scale);
+        const my = oy + y * scale;
         const mw = w * scale;
         const mh = h * scale;
-        const corner = Math.min(28, mw * 0.2, mh * 0.2);
+        const c = Math.min(24, mw * 0.2, mh * 0.2);
 
         ctx.strokeStyle = color;
         ctx.lineWidth = 2.5;
         ctx.lineCap = "round";
         ctx.beginPath();
-        ctx.moveTo(mx, my + corner); ctx.lineTo(mx, my); ctx.lineTo(mx + corner, my);
-        ctx.moveTo(mx + mw - corner, my); ctx.lineTo(mx + mw, my); ctx.lineTo(mx + mw, my + corner);
-        ctx.moveTo(mx, my + mh - corner); ctx.lineTo(mx, my + mh); ctx.lineTo(mx + corner, my + mh);
-        ctx.moveTo(mx + mw - corner, my + mh); ctx.lineTo(mx + mw, my + mh); ctx.lineTo(mx + mw, my + mh - corner);
+        ctx.moveTo(mx, my + c); ctx.lineTo(mx, my); ctx.lineTo(mx + c, my);
+        ctx.moveTo(mx + mw - c, my); ctx.lineTo(mx + mw, my); ctx.lineTo(mx + mw, my + c);
+        ctx.moveTo(mx, my + mh - c); ctx.lineTo(mx, my + mh); ctx.lineTo(mx + c, my + mh);
+        ctx.moveTo(mx + mw - c, my + mh); ctx.lineTo(mx + mw, my + mh); ctx.lineTo(mx + mw, my + mh - c);
         ctx.stroke();
 
         if (showLandmarks && item.landmarks && item.landmarks.length) {
-          ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+          ctx.fillStyle = "rgba(255,255,255,0.92)";
           for (const lm of item.landmarks) {
-            const lx = cw - (offsetX + lm.x * scale);
-            const ly = offsetY + lm.y * scale;
             ctx.beginPath();
-            ctx.arc(lx, ly, 3, 0, Math.PI * 2);
+            ctx.arc(cw - (ox + lm.x * scale), oy + lm.y * scale, 2.8, 0, Math.PI * 2);
             ctx.fill();
           }
         }
       }
     }
 
-    fileInput.onchange = async () => {
-      if (!fileInput.files.length) return;
-      if (stream) stopCamera();
+    dropzone.onclick = () => fileInput.click();
+    changePhotoBtn.onclick = () => fileInput.click();
+    dropzone.ondragover = (e) => e.preventDefault();
+    dropzone.ondrop = (e) => { e.preventDefault(); if (e.dataTransfer.files.length) runUpload(e.dataTransfer.files[0]); };
+    fileInput.onchange = () => { if (fileInput.files.length) runUpload(fileInput.files[0]); };
+
+    async function runUpload(file) {
+      clearError();
       const form = new FormData();
-      form.append("file", fileInput.files[0]);
+      form.append("file", file);
       form.append("apply_clahe", String(applyClahe));
       const started = performance.now();
       try {
         const res = await fetch("/api/predict", { method: "POST", body: form });
         const data = await res.json();
-        if (!res.ok) { toast(data.detail || "Could not analyze photo."); return; }
-        launchView.classList.add("hidden");
-        mediaStage.classList.remove("hidden");
-        video.classList.add("hidden");
-        overlayCanvas.classList.add("hidden");
-        photoPreview.src = data.annotated_image;
-        photoPreview.classList.remove("hidden");
-        telemetryDrawer.classList.remove("closed");
-        renderTelemetry(data, Math.round(performance.now() - started), false);
+        if (!res.ok) { showError(data.detail || "Could not analyze photo."); return; }
+        dropzone.classList.add("hidden");
+        uploadPreview.src = data.annotated_image;
+        uploadPreview.classList.remove("hidden");
+        changePhotoBtn.classList.remove("hidden");
+        renderReadout(data, Math.round(performance.now() - started), false);
       } catch {
-        toast("Could not reach the local server.");
+        showError("Could not reach the local server.");
       }
-    };
+    }
 
-    function renderTelemetry(data, ms, smooth) {
+    function renderReadout(data, ms, smooth) {
+      emptyReadout.classList.add("hidden");
+      resultReadout.classList.remove("hidden");
       const raw = data.results[0].scores;
       let scores = raw;
       if (smooth) {
-        const alpha = 0.42;
+        const a = 0.42;
         if (!emaScores) emaScores = { ...raw };
-        else {
-          for (const k of Object.keys(raw)) {
-            emaScores[k] = alpha * raw[k] + (1 - alpha) * (emaScores[k] ?? raw[k]);
-          }
-        }
+        else for (const k of Object.keys(raw)) emaScores[k] = a * raw[k] + (1 - a) * (emaScores[k] ?? raw[k]);
         scores = emaScores;
       }
-
       const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1]);
       const [topLabel, topVal] = sorted[0];
 
-      hudEmotion.textContent = topLabel;
-      hudMeta.textContent = `${topVal.toFixed(0)}% · ${data.primary_valence || "Balanced"} · ${ms} ms`;
-      drawerEmotion.textContent = topLabel;
-      drawerMood.textContent = `${data.primary_valence || "Balanced"} · ${data.primary_energy || "Calm"}`;
-      drawerPct.textContent = `${topVal.toFixed(1)}%`;
-      latencyText.textContent = `${ms} ms`;
+      primaryEmotion.textContent = topLabel;
+      primaryPct.textContent = `${topVal.toFixed(1)}%`;
+      moodSub.textContent = `${data.primary_valence || "Balanced"} · ${data.primary_energy || "Calm"}`;
+      latencyLabel.textContent = `${ms} ms`;
+      if (liveRunning) statusText.textContent = `${topLabel} ${topVal.toFixed(0)}% · ${ms} ms`;
 
-      bars.innerHTML = sorted.map(([label, val], i) => `
-        <div class="bar-row ${i === 0 ? "top" : ""}">
+      bars.innerHTML = sorted.map(([label, val], idx) => `
+        <div class="bar-row ${idx === 0 ? "top" : ""}">
           <div class="bar-meta"><span class="bar-name">${label}</span><span class="bar-val">${val.toFixed(1)}%</span></div>
           <div class="bar-track"><div class="bar-fill" style="width:${Math.max(1.5, Math.min(100, val))}%"></div></div>
         </div>
@@ -670,8 +728,8 @@
       confHistory.push(topVal);
       if (confHistory.length > 24) confHistory.shift();
       const pts = confHistory.map((v, i) => {
-        const x = (i / Math.max(1, confHistory.length - 1)) * 232 + 4;
-        const y = 30 - (Math.min(100, Math.max(0, v)) / 100) * 24;
+        const x = (i / Math.max(1, confHistory.length - 1)) * 252 + 4;
+        const y = 36 - (Math.min(100, Math.max(0, v)) / 100) * 30;
         return `${x.toFixed(1)},${y.toFixed(1)}`;
       }).join(" ");
       sparkLine.setAttribute("points", pts);
