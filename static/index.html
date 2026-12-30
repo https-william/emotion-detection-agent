@@ -3,225 +3,71 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vision — Facial Emotion Studio</title>
-  <meta name="description" content="Real-time facial emotion detection with 5-point landmark tracking, horizontal-flip TTA, and grayscale CLAHE normalization." />
+  <title>Vision — Live Emotion Studio</title>
+  <meta name="description" content="Full-viewport facial emotion detector with Face-ID corner brackets, 5-point landmarks, TTA, and grayscale CLAHE normalization." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --canvas: #000000;
-      --surface: #111113;
-      --elevated: #1c1c1f;
-      --glass: rgba(24, 24, 28, 0.72);
-      --hairline: rgba(255, 255, 255, 0.11);
-      --hairline-strong: rgba(255, 255, 255, 0.2);
+      --bg: #050507;
+      --glass: rgba(20, 20, 24, 0.72);
+      --glass-strong: rgba(28, 28, 34, 0.86);
+      --hairline: rgba(255, 255, 255, 0.14);
       --ink: #f5f5f7;
-      --ink-secondary: #a1a1a6;
-      --ink-tertiary: #6e6e73;
+      --ink-muted: #a1a1a6;
       --accent: #30d158;
-      --accent-ink: #03210b;
-      --accent-soft: rgba(48, 209, 88, 0.15);
+      --accent-ink: #021c09;
+      --accent-soft: rgba(48, 209, 88, 0.18);
       --warn: #ffd60a;
-      --ease-apple: cubic-bezier(0.23, 1, 0.32, 1);
+      --ease: cubic-bezier(0.23, 1, 0.32, 1);
       --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", system-ui, sans-serif;
       --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, monospace;
     }
 
-    html[data-theme="light"] {
-      --canvas: #f5f5f7;
-      --surface: #ffffff;
-      --elevated: #f0f0f3;
-      --glass: rgba(255, 255, 255, 0.78);
-      --hairline: rgba(0, 0, 0, 0.1);
-      --hairline-strong: rgba(0, 0, 0, 0.2);
-      --ink: #1d1d1f;
-      --ink-secondary: #515154;
-      --ink-tertiary: #86868b;
-      --accent: #16a34a;
-      --accent-ink: #ffffff;
-      --accent-soft: rgba(22, 163, 74, 0.12);
-      --warn: #b45309;
-    }
-
-    html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after {
-      transition: none !important;
-    }
-
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; overflow-x: hidden; }
-    body {
-      font-family: var(--font-sans);
-      background: var(--canvas);
-      color: var(--ink);
-      line-height: 1.5;
-      -webkit-font-smoothing: antialiased;
-      font-optical-sizing: auto;
-      min-height: 100dvh;
-    }
-
-    /* Floating Apple Frosted Nav + Dynamic Island Status Pill */
-    .nav-wrap {
-      position: sticky;
-      top: 14px;
-      z-index: 30;
-      display: flex;
-      justify-content: center;
-      padding: 0 16px;
-      pointer-events: none;
-    }
-    .island {
-      pointer-events: auto;
-      width: 100%;
-      max-width: 1120px;
-      height: 54px;
-      padding: 0 14px 0 18px;
-      border-radius: 999px;
-      background: var(--glass);
-      backdrop-filter: saturate(180%) blur(24px);
-      -webkit-backdrop-filter: saturate(180%) blur(24px);
-      border: 1px solid var(--hairline);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.14);
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 600;
-      font-size: 0.94rem;
-      letter-spacing: -0.015em;
-    }
-    .brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 999px;
-      background: var(--ink-tertiary);
-      transition: background-color 220ms var(--ease-apple);
-    }
-    .brand-dot.live { background: var(--accent); }
-
-    .live-pill {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 0.78rem;
-      color: var(--ink-secondary);
-      background: var(--elevated);
-      border: 1px solid var(--hairline);
-      border-radius: 999px;
-      padding: 5px 13px;
-      white-space: nowrap;
-    }
-    .live-pill.active {
-      color: var(--accent);
-      background: var(--accent-soft);
-      border-color: transparent;
-    }
-
-    .seg {
-      display: inline-flex;
-      padding: 3px;
-      border-radius: 999px;
-      background: var(--elevated);
-      border: 1px solid var(--hairline);
-    }
-    .seg-btn {
-      min-height: 32px;
-      padding: 0 14px;
-      border-radius: 999px;
-      border: none;
-      background: transparent;
-      color: var(--ink-secondary);
-      font: inherit;
-      font-size: 0.83rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background-color 160ms var(--ease-apple), color 160ms var(--ease-apple);
-    }
-    .seg-btn.active {
-      background: var(--surface);
-      color: var(--ink);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
-    }
-
-    main {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 28px 20px 64px;
-    }
-
-    .hero-head {
-      margin-bottom: 22px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 14px;
-    }
-    h1 {
-      margin: 0 0 6px;
-      font-size: clamp(1.75rem, 3vw, 2.35rem);
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      line-height: 1.1;
-    }
-    .sub {
+    html, body {
       margin: 0;
-      color: var(--ink-secondary);
-      font-size: 0.96rem;
-      max-width: 58ch;
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: 1.3fr 0.7fr;
-      gap: 20px;
-      align-items: start;
-    }
-    @media (max-width: 880px) {
-      .grid { grid-template-columns: 1fr; }
-      .live-pill { display: none; }
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--hairline);
-      border-radius: 22px;
-      padding: 18px;
-      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
-    }
-
-    .cinema {
-      position: relative;
-      background: #060608;
-      border-radius: 16px;
-      min-height: 410px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
       overflow: hidden;
-      border: 1px solid var(--hairline);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
     }
-    .video-wrap {
+
+    /* Full-Viewport Camera / Photo Stage */
+    .viewport {
       position: relative;
       width: 100%;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, #121318 0%, #050507 72%);
+    }
+
+    .media-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
       display: flex;
       align-items: center;
       justify-content: center;
     }
+
     video {
       width: 100%;
-      max-height: 470px;
-      object-fit: contain;
-      display: block;
+      height: 100%;
+      object-fit: cover;
       transform: scaleX(-1);
+      display: block;
     }
-    .annotated-img {
-      width: 100%;
-      max-height: 470px;
+    .photo-preview {
+      max-width: 100%;
+      max-height: 100%;
       object-fit: contain;
       display: block;
     }
@@ -233,400 +79,435 @@
       pointer-events: none;
     }
 
-    .cam-empty {
-      padding: 40px 24px;
+    /* Centered Empty Camera Launch View */
+    .launch-center {
+      position: relative;
+      z-index: 10;
       text-align: center;
-      color: #a1a1a6;
-      max-width: 38ch;
+      padding: 32px 24px;
+      max-width: 440px;
     }
-    .cam-empty h2 {
+    .aperture-ring {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 20px;
+      border-radius: 22px;
+      background: var(--glass);
+      border: 1px solid var(--hairline);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+    }
+    .launch-center h1 {
       margin: 0 0 8px;
-      color: #f5f5f7;
-      font-size: 1.2rem;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-    }
-    .cam-empty p { margin: 0 0 22px; font-size: 0.9rem; }
-
-    .controls {
-      margin-top: 16px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-
-    .btn {
-      min-height: 42px;
-      padding: 0 18px;
-      border-radius: 999px;
-      border: 1px solid transparent;
-      font: inherit;
-      font-size: 0.88rem;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      white-space: nowrap;
-      transition: transform 120ms var(--ease-apple), background-color 150ms var(--ease-apple), opacity 150ms var(--ease-apple);
-    }
-    .btn:active { transform: scale(0.96); }
-    .btn:focus-visible, .seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .btn-primary { background: var(--accent); color: var(--accent-ink); }
-    .btn-primary:hover { opacity: 0.92; }
-    .btn-secondary { background: var(--elevated); color: var(--ink); border-color: var(--hairline); }
-    .btn-sm { min-height: 34px; padding: 0 13px; font-size: 0.82rem; }
-
-    .toggles { display: flex; flex-wrap: wrap; gap: 14px; }
-    .toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-size: 0.82rem;
-      color: var(--ink-secondary);
-      cursor: pointer;
-      user-select: none;
-    }
-    .toggle input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
-
-    /* Right Telemetry Panel */
-    .mood-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-      padding-bottom: 16px;
-      margin-bottom: 16px;
-      border-bottom: 1px solid var(--hairline);
-    }
-    .emotion-name {
-      margin: 0;
-      font-size: 2rem;
+      font-size: 1.9rem;
       font-weight: 700;
       letter-spacing: -0.03em;
+    }
+    .launch-center p {
+      margin: 0 0 24px;
+      color: var(--ink-muted);
+      font-size: 0.94rem;
+      line-height: 1.55;
+    }
+    .launch-btns { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+
+    /* Top Center Dynamic Island HUD */
+    .top-hud {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: var(--glass);
+      backdrop-filter: saturate(180%) blur(24px);
+      -webkit-backdrop-filter: saturate(180%) blur(24px);
+      border: 1px solid var(--hairline);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+      white-space: nowrap;
+    }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--ink-muted);
+      transition: background-color 200ms var(--ease);
+    }
+    .live-dot.on { background: var(--accent); }
+    .hud-emotion {
+      font-weight: 700;
+      font-size: 0.92rem;
+      letter-spacing: -0.01em;
       text-transform: capitalize;
-      line-height: 1.08;
     }
-    .mood-sub {
-      margin: 4px 0 0;
-      font-size: 0.84rem;
-      color: var(--ink-secondary);
-    }
-    .pct-big {
+    .hud-meta {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+
+    /* Top-Right Telemetry Drawer Toggle */
+    .hud-corner-btn {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 35;
+      min-height: 38px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: var(--glass);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border: 1px solid var(--hairline);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 120ms var(--ease), border-color 150ms var(--ease);
+    }
+    .hud-corner-btn:active { transform: scale(0.96); }
+
+    /* Floating Glass Telemetry Drawer (Right Side) */
+    .telemetry-drawer {
+      position: fixed;
+      top: 70px;
+      right: 18px;
+      bottom: 92px;
+      width: 288px;
+      z-index: 25;
+      padding: 18px;
+      border-radius: 24px;
+      background: var(--glass);
+      backdrop-filter: saturate(180%) blur(26px);
+      -webkit-backdrop-filter: saturate(180%) blur(26px);
+      border: 1px solid var(--hairline);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.42);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      transition: transform 240ms var(--ease), opacity 200ms var(--ease);
+    }
+    .telemetry-drawer.closed {
+      transform: translateX(320px);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .drawer-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-bottom: 14px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .drawer-emotion {
+      margin: 0;
       font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      text-transform: capitalize;
+    }
+    .drawer-pct {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 1.25rem;
       font-weight: 600;
       color: var(--accent);
     }
+    .drawer-mood {
+      margin: 2px 0 0;
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+    }
 
-    .bars { display: flex; flex-direction: column; gap: 10px; }
-    .bar-item { display: flex; flex-direction: column; gap: 4px; }
-    .bar-meta {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.84rem;
-    }
-    .bar-label { text-transform: capitalize; font-weight: 500; }
-    .bar-val {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      color: var(--ink-secondary);
-    }
-    .bar-track {
-      height: 6px;
-      border-radius: 999px;
-      background: var(--elevated);
-      overflow: hidden;
-    }
-    .bar-fill {
-      height: 100%;
-      border-radius: 999px;
-      background: var(--ink-tertiary);
-      transition: width 220ms var(--ease-apple);
-    }
-    .bar-item.top .bar-fill { background: var(--accent); }
-    .bar-item.top .bar-val { color: var(--accent); font-weight: 600; }
+    .bars { display: flex; flex-direction: column; gap: 9px; flex: 1; }
+    .bar-row { display: flex; flex-direction: column; gap: 4px; }
+    .bar-meta { display: flex; justify-content: space-between; font-size: 0.8rem; }
+    .bar-name { text-transform: capitalize; font-weight: 500; }
+    .bar-val { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-muted); }
+    .bar-track { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: rgba(255, 255, 255, 0.36); transition: width 200ms var(--ease); }
+    .bar-row.top .bar-fill { background: var(--accent); }
+    .bar-row.top .bar-val { color: var(--accent); font-weight: 600; }
 
-    .spark-section {
-      margin-top: 18px;
-      padding-top: 16px;
+    .spark-wrap {
+      margin-top: 14px;
+      padding-top: 12px;
       border-top: 1px solid var(--hairline);
     }
     .spark-head {
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-      font-size: 0.8rem;
-      color: var(--ink-secondary);
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
       font-weight: 600;
     }
     .spark-svg {
       width: 100%;
-      height: 44px;
+      height: 38px;
       display: block;
-      background: var(--elevated);
+      background: rgba(0, 0, 0, 0.28);
       border-radius: 10px;
       padding: 4px;
     }
 
-    .dropzone {
-      width: 100%;
-      min-height: 410px;
-      border: none;
-      background: transparent;
-      color: #f5f5f7;
+    /* Bottom Floating Glass Control Dock */
+    .dock {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
       display: flex;
-      flex-direction: column;
       align-items: center;
-      justify-content: center;
-      text-align: center;
-      cursor: pointer;
-      padding: 32px;
-      font: inherit;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 999px;
+      background: var(--glass-strong);
+      backdrop-filter: saturate(180%) blur(24px);
+      -webkit-backdrop-filter: saturate(180%) blur(24px);
+      border: 1px solid var(--hairline);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
     }
-    .dropzone:hover { background: rgba(48, 209, 88, 0.08); }
-    .error-msg {
-      margin-top: 12px;
-      padding: 10px 14px;
-      border-radius: 12px;
-      background: rgba(255, 69, 58, 0.14);
-      color: #ff6961;
-      font-size: 0.86rem;
+
+    .btn {
+      min-height: 38px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      font: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 110ms var(--ease), background-color 150ms var(--ease), opacity 150ms var(--ease);
+    }
+    .btn:active { transform: scale(0.95); }
+    .btn:focus-visible, .hud-corner-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); }
+    .btn-ghost { background: rgba(255, 255, 255, 0.08); color: var(--ink); border-color: var(--hairline); }
+    .btn-ghost.active { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+
+    .error-toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: rgba(255, 59, 48, 0.9);
+      color: #ffffff;
+      font-size: 0.84rem;
+      font-weight: 600;
     }
     .hidden { display: none !important; }
 
+    @media (max-width: 720px) {
+      .telemetry-drawer { width: calc(100vw - 32px); right: 16px; top: auto; bottom: 82px; max-height: 46dvh; }
+    }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition: none !important; animation: none !important; }
     }
   </style>
 </head>
 <body>
-  <div class="nav-wrap">
-    <nav class="island" aria-label="Primary controls">
-      <div class="brand">
-        <span class="brand-dot" id="brandDot"></span>
-        <span>Vision Studio</span>
-      </div>
-      <span class="live-pill" id="islandPill">FERPlus TTA · Ready</span>
-      <div class="btn-row">
-        <div class="seg" role="tablist" aria-label="Mode">
-          <button class="seg-btn active" id="tabWebcam" role="tab" aria-selected="true" type="button">Live</button>
-          <button class="seg-btn" id="tabUpload" role="tab" aria-selected="false" type="button">Photo</button>
-        </div>
-        <button class="btn btn-secondary btn-sm" id="themeBtn" type="button">Light</button>
-      </div>
-    </nav>
+  <div class="top-hud" role="status" aria-live="polite">
+    <span class="live-dot" id="liveDot"></span>
+    <span class="hud-emotion" id="hudEmotion">Vision Studio</span>
+    <span class="hud-meta" id="hudMeta">FERPlus TTA · Ready</span>
   </div>
 
-  <main>
-    <div class="hero-head">
-      <div>
-        <h1>Facial Emotion Studio</h1>
-        <p class="sub">Real-time facial landmark tracking with horizontal-flip test-time augmentation, EMA smoothing, and grayscale CLAHE normalization.</p>
+  <button class="hud-corner-btn" id="drawerToggleBtn" type="button">Telemetry</button>
+
+  <main class="viewport">
+    <div class="launch-center" id="launchView">
+      <div class="aperture-ring" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 8V6a2 2 0 0 1 2-2h2" />
+          <path d="M4 16v2a2 2 0 0 0 2 2h2" />
+          <path d="M16 4h2a2 2 0 0 1 2 2v2" />
+          <path d="M16 20h2a2 2 0 0 0 2-2v-2" />
+          <circle cx="12" cy="11" r="3" />
+          <path d="M8.5 16.5a5 5 0 0 1 7 0" />
+        </svg>
+      </div>
+      <h1>Live Facial Emotion Studio</h1>
+      <p>Full-viewport optical tracking with horizontal-flip TTA, 5-point YuNet landmarks, and grayscale CLAHE normalization.</p>
+      <div class="launch-btns">
+        <button class="btn btn-primary" id="heroStartBtn" type="button">Start Live Camera</button>
+        <button class="btn btn-ghost" id="heroUploadBtn" type="button">Upload Photo</button>
       </div>
     </div>
 
-    <div class="grid">
-      <section class="card" aria-label="Optical viewfinder">
-        <div id="webcamPane">
-          <div class="cinema">
-            <div class="video-wrap hidden" id="videoWrap">
-              <video id="video" autoplay playsinline muted></video>
-              <canvas id="overlayCanvas"></canvas>
-            </div>
-            <img id="webcamSnapshot" class="annotated-img hidden" alt="Frozen emotion snapshot" />
-            <div id="camPlaceholder" class="cam-empty">
-              <h2>Face ID-style live detection</h2>
-              <p>Everything runs locally on your CPU. Expressions update continuously with smoothed confidence and 5-point facial landmarks.</p>
-              <button class="btn btn-primary" id="startCamBtn" type="button">Start Live Camera</button>
-            </div>
-            <canvas id="captureCanvas" class="hidden"></canvas>
-          </div>
-          <div class="controls">
-            <div class="btn-row">
-              <button class="btn btn-primary hidden" id="resumeLiveBtn" type="button">Resume Live</button>
-              <button class="btn btn-secondary hidden" id="freezeBtn" type="button">Freeze Frame</button>
-              <button class="btn btn-secondary hidden" id="stopCamBtn" type="button">Stop</button>
-            </div>
-            <div class="toggles">
-              <label class="toggle"><input type="checkbox" id="claheToggle" checked /><span>CLAHE Grayscale</span></label>
-              <label class="toggle"><input type="checkbox" id="landmarkToggle" checked /><span>5-Point Landmarks</span></label>
-            </div>
-          </div>
-        </div>
-
-        <div id="uploadPane" class="hidden">
-          <div class="cinema">
-            <button class="dropzone" id="dropzone" type="button">
-              <p style="margin:0 0 6px; font-size:1.05rem; font-weight:600;">Drop a portrait or click to choose</p>
-              <p style="margin:0; font-size:0.86rem; color:#a1a1a6;">JPG, PNG, or WEBP evaluated with TTA + CLAHE</p>
-            </button>
-            <img id="uploadPreview" class="annotated-img hidden" alt="Annotated photo preview" />
-            <input type="file" id="fileInput" accept="image/*" class="hidden" />
-          </div>
-          <div class="controls">
-            <span style="font-size:0.84rem; color:var(--ink-secondary);">Horizontal-flip TTA averages mirrored predictions for steadier accuracy.</span>
-            <button class="btn btn-secondary hidden" id="changePhotoBtn" type="button">Choose Another</button>
-          </div>
-        </div>
-
-        <div id="errorBox" class="error-msg hidden" role="alert"></div>
-      </section>
-
-      <aside class="card" aria-label="Emotion telemetry">
-        <div id="emptyReadout" style="padding:36px 12px; text-align:center; color:var(--ink-secondary); font-size:0.9rem;">
-          <p style="margin:0 0 6px; font-weight:600; color:var(--ink);">Waiting for signal</p>
-          <p style="margin:0;">Start the live camera or upload a photo to inspect real-time emotion probabilities and mood state.</p>
-        </div>
-
-        <div id="resultReadout" class="hidden">
-          <div class="mood-header">
-            <div>
-              <h2 class="emotion-name" id="primaryEmotion">Neutral</h2>
-              <p class="mood-sub" id="moodSub">Balanced · Calm</p>
-            </div>
-            <span class="pct-big" id="primaryPct">0.0%</span>
-          </div>
-
-          <div class="bars" id="spectrum"></div>
-
-          <div class="spark-section">
-            <div class="spark-head">
-              <span>Confidence Stability</span>
-              <span id="latencyLabel" style="font-family:var(--font-mono); font-variant-numeric:tabular-nums;">0 ms</span>
-            </div>
-            <svg class="spark-svg" id="sparkSvg" viewBox="0 0 260 40" preserveAspectRatio="none">
-              <polyline id="sparkLine" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="" />
-            </svg>
-          </div>
-        </div>
-      </aside>
+    <div class="media-stage hidden" id="mediaStage">
+      <video id="video" autoplay playsinline muted class="hidden"></video>
+      <canvas id="overlayCanvas" class="hidden"></canvas>
+      <img id="photoPreview" class="photo-preview hidden" alt="Annotated facial emotion detection" />
     </div>
+    <canvas id="captureCanvas" class="hidden"></canvas>
+    <input type="file" id="fileInput" accept="image/*" class="hidden" />
   </main>
 
+  <aside class="telemetry-drawer closed" id="telemetryDrawer" aria-label="Emotion telemetry">
+    <div class="drawer-top">
+      <div>
+        <h2 class="drawer-emotion" id="drawerEmotion">Neutral</h2>
+        <p class="drawer-mood" id="drawerMood">Balanced · Calm</p>
+      </div>
+      <span class="drawer-pct" id="drawerPct">0.0%</span>
+    </div>
+    <div class="bars" id="bars"></div>
+    <div class="spark-wrap">
+      <div class="spark-head">
+        <span>Stability</span>
+        <span id="latencyText" style="font-family:var(--font-mono);">0 ms</span>
+      </div>
+      <svg class="spark-svg" viewBox="0 0 240 34" preserveAspectRatio="none">
+        <polyline id="sparkLine" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="" />
+      </svg>
+    </div>
+  </aside>
+
+  <div class="dock" role="toolbar" aria-label="Camera controls">
+    <button class="btn btn-primary" id="dockCamBtn" type="button">Start Camera</button>
+    <button class="btn btn-ghost hidden" id="freezeBtn" type="button">Freeze</button>
+    <button class="btn btn-ghost" id="dockUploadBtn" type="button">Upload Photo</button>
+    <button class="btn btn-ghost active" id="claheBtn" type="button">CLAHE</button>
+    <button class="btn btn-ghost active" id="landmarkBtn" type="button">Landmarks</button>
+  </div>
+
+  <div class="error-toast hidden" id="errorToast" role="alert"></div>
+
   <script>
-    const html = document.documentElement;
-    const themeBtn = document.getElementById("themeBtn");
-    const brandDot = document.getElementById("brandDot");
-    const islandPill = document.getElementById("islandPill");
-    const tabWebcam = document.getElementById("tabWebcam");
-    const tabUpload = document.getElementById("tabUpload");
-    const webcamPane = document.getElementById("webcamPane");
-    const uploadPane = document.getElementById("uploadPane");
-    const videoWrap = document.getElementById("videoWrap");
+    const launchView = document.getElementById("launchView");
+    const mediaStage = document.getElementById("mediaStage");
     const video = document.getElementById("video");
     const overlayCanvas = document.getElementById("overlayCanvas");
     const captureCanvas = document.getElementById("captureCanvas");
-    const webcamSnapshot = document.getElementById("webcamSnapshot");
-    const camPlaceholder = document.getElementById("camPlaceholder");
-    const startCamBtn = document.getElementById("startCamBtn");
-    const freezeBtn = document.getElementById("freezeBtn");
-    const resumeLiveBtn = document.getElementById("resumeLiveBtn");
-    const stopCamBtn = document.getElementById("stopCamBtn");
-    const claheToggle = document.getElementById("claheToggle");
-    const landmarkToggle = document.getElementById("landmarkToggle");
-    const dropzone = document.getElementById("dropzone");
+    const photoPreview = document.getElementById("photoPreview");
     const fileInput = document.getElementById("fileInput");
-    const uploadPreview = document.getElementById("uploadPreview");
-    const changePhotoBtn = document.getElementById("changePhotoBtn");
-    const emptyReadout = document.getElementById("emptyReadout");
-    const resultReadout = document.getElementById("resultReadout");
-    const primaryEmotion = document.getElementById("primaryEmotion");
-    const moodSub = document.getElementById("moodSub");
-    const primaryPct = document.getElementById("primaryPct");
-    const spectrum = document.getElementById("spectrum");
-    const latencyLabel = document.getElementById("latencyLabel");
+
+    const liveDot = document.getElementById("liveDot");
+    const hudEmotion = document.getElementById("hudEmotion");
+    const hudMeta = document.getElementById("hudMeta");
+    const telemetryDrawer = document.getElementById("telemetryDrawer");
+    const drawerToggleBtn = document.getElementById("drawerToggleBtn");
+    const drawerEmotion = document.getElementById("drawerEmotion");
+    const drawerMood = document.getElementById("drawerMood");
+    const drawerPct = document.getElementById("drawerPct");
+    const bars = document.getElementById("bars");
+    const latencyText = document.getElementById("latencyText");
     const sparkLine = document.getElementById("sparkLine");
-    const errorBox = document.getElementById("errorBox");
+
+    const heroStartBtn = document.getElementById("heroStartBtn");
+    const heroUploadBtn = document.getElementById("heroUploadBtn");
+    const dockCamBtn = document.getElementById("dockCamBtn");
+    const freezeBtn = document.getElementById("freezeBtn");
+    const dockUploadBtn = document.getElementById("dockUploadBtn");
+    const claheBtn = document.getElementById("claheBtn");
+    const landmarkBtn = document.getElementById("landmarkBtn");
+    const errorToast = document.getElementById("errorToast");
 
     let stream = null;
     let liveRunning = false;
+    let frozen = false;
     let inFlight = false;
     let loopTimer = null;
-    let lastFile = null;
+    let applyClahe = true;
+    let showLandmarks = true;
     let emaScores = null;
     const confHistory = [];
 
-    themeBtn.onclick = () => {
-      html.classList.add("theme-switching");
-      const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
-      html.setAttribute("data-theme", next);
-      themeBtn.textContent = next === "dark" ? "Light" : "Dark";
-      requestAnimationFrame(() => html.classList.remove("theme-switching"));
-    };
-
-    function showError(msg) { errorBox.textContent = msg; errorBox.classList.remove("hidden"); }
-    function clearError() { errorBox.classList.add("hidden"); errorBox.textContent = ""; }
-
-    function setTab(mode) {
-      clearError();
-      const isWebcam = mode === "webcam";
-      tabWebcam.classList.toggle("active", isWebcam);
-      tabUpload.classList.toggle("active", !isWebcam);
-      webcamPane.classList.toggle("hidden", !isWebcam);
-      uploadPane.classList.toggle("hidden", isWebcam);
-      if (!isWebcam) stopCamera();
+    function toast(msg) {
+      errorToast.textContent = msg;
+      errorToast.classList.remove("hidden");
+      setTimeout(() => errorToast.classList.add("hidden"), 3500);
     }
-    tabWebcam.onclick = () => setTab("webcam");
-    tabUpload.onclick = () => setTab("upload");
 
-    async function startLiveCamera() {
-      clearError();
+    drawerToggleBtn.onclick = () => telemetryDrawer.classList.toggle("closed");
+    claheBtn.onclick = () => { applyClahe = !applyClahe; claheBtn.classList.toggle("active", applyClahe); };
+    landmarkBtn.onclick = () => { showLandmarks = !showLandmarks; landmarkBtn.classList.toggle("active", showLandmarks); };
+
+    async function startCamera() {
       emaScores = null;
+      frozen = false;
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
         });
         video.srcObject = stream;
         await video.play();
-        camPlaceholder.classList.add("hidden");
-        webcamSnapshot.classList.add("hidden");
-        videoWrap.classList.remove("hidden");
+        launchView.classList.add("hidden");
+        mediaStage.classList.remove("hidden");
+        photoPreview.classList.add("hidden");
+        video.classList.remove("hidden");
+        overlayCanvas.classList.remove("hidden");
         freezeBtn.classList.remove("hidden");
-        resumeLiveBtn.classList.add("hidden");
-        stopCamBtn.classList.remove("hidden");
-        brandDot.classList.add("live");
+        freezeBtn.textContent = "Freeze";
+        dockCamBtn.textContent = "Stop Camera";
+        dockCamBtn.className = "btn btn-ghost";
+        liveDot.classList.add("on");
         liveRunning = true;
-        islandPill.textContent = "Live Tracking Active";
-        islandPill.classList.add("active");
-        scheduleLiveFrame();
+        if (window.innerWidth > 780) telemetryDrawer.classList.remove("closed");
+        scheduleFrame();
       } catch {
-        showError("Camera access was blocked. Allow webcam permission in your browser settings.");
+        toast("Camera permission blocked. Allow camera access in your browser.");
       }
     }
 
     function stopCamera() {
       liveRunning = false;
+      frozen = false;
       emaScores = null;
       if (loopTimer) { clearTimeout(loopTimer); loopTimer = null; }
       if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
       video.srcObject = null;
-      videoWrap.classList.add("hidden");
-      webcamSnapshot.classList.add("hidden");
-      camPlaceholder.classList.remove("hidden");
+      video.classList.add("hidden");
+      overlayCanvas.classList.add("hidden");
+      photoPreview.classList.add("hidden");
+      mediaStage.classList.add("hidden");
+      launchView.classList.remove("hidden");
       freezeBtn.classList.add("hidden");
-      resumeLiveBtn.classList.add("hidden");
-      stopCamBtn.classList.add("hidden");
-      brandDot.classList.remove("live");
-      islandPill.textContent = "FERPlus TTA · Ready";
-      islandPill.classList.remove("active");
-      const ctx = overlayCanvas.getContext("2d");
-      ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+      dockCamBtn.textContent = "Start Camera";
+      dockCamBtn.className = "btn btn-primary";
+      liveDot.classList.remove("on");
+      hudEmotion.textContent = "Vision Studio";
+      hudMeta.textContent = "FERPlus TTA · Ready";
     }
 
-    startCamBtn.onclick = startLiveCamera;
-    stopCamBtn.onclick = stopCamera;
+    heroStartBtn.onclick = startCamera;
+    dockCamBtn.onclick = () => (stream ? stopCamera() : startCamera());
+    heroUploadBtn.onclick = () => fileInput.click();
+    dockUploadBtn.onclick = () => fileInput.click();
 
     freezeBtn.onclick = async () => {
+      if (!stream) return;
+      if (frozen) {
+        frozen = false;
+        photoPreview.classList.add("hidden");
+        video.classList.remove("hidden");
+        overlayCanvas.classList.remove("hidden");
+        freezeBtn.textContent = "Freeze";
+        liveDot.classList.add("on");
+        liveRunning = true;
+        scheduleFrame();
+        return;
+      }
       liveRunning = false;
+      frozen = true;
       if (loopTimer) { clearTimeout(loopTimer); loopTimer = null; }
-      if (!video.videoWidth) return;
       captureCanvas.width = video.videoWidth;
       captureCanvas.height = video.videoHeight;
       captureCanvas.getContext("2d").drawImage(video, 0, 0);
@@ -635,41 +516,27 @@
       const res = await fetch("/api/predict-frame", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image_base64: dataUrl, apply_clahe: claheToggle.checked, include_annotated: true }),
+        body: JSON.stringify({ image_base64: dataUrl, apply_clahe: applyClahe, include_annotated: true }),
       });
       const data = await res.json();
       if (res.ok) {
-        videoWrap.classList.add("hidden");
-        webcamSnapshot.src = data.annotated_image;
-        webcamSnapshot.classList.remove("hidden");
-        freezeBtn.classList.add("hidden");
-        resumeLiveBtn.classList.remove("hidden");
-        brandDot.classList.remove("live");
-        islandPill.textContent = "Snapshot Frozen";
-        islandPill.classList.remove("active");
-        renderReadout(data, Math.round(performance.now() - started), false);
+        video.classList.add("hidden");
+        overlayCanvas.classList.add("hidden");
+        photoPreview.src = data.annotated_image;
+        photoPreview.classList.remove("hidden");
+        freezeBtn.textContent = "Resume Live";
+        liveDot.classList.remove("on");
+        renderTelemetry(data, Math.round(performance.now() - started), false);
       }
     };
 
-    resumeLiveBtn.onclick = () => {
-      webcamSnapshot.classList.add("hidden");
-      videoWrap.classList.remove("hidden");
-      resumeLiveBtn.classList.add("hidden");
-      freezeBtn.classList.remove("hidden");
-      brandDot.classList.add("live");
-      liveRunning = true;
-      islandPill.textContent = "Live Tracking Active";
-      islandPill.classList.add("active");
-      scheduleLiveFrame();
-    };
-
-    function scheduleLiveFrame() {
+    function scheduleFrame() {
       if (!liveRunning) return;
-      loopTimer = setTimeout(analyzeLiveFrame, 260);
+      loopTimer = setTimeout(analyzeLiveFrame, 240);
     }
 
     async function analyzeLiveFrame() {
-      if (!liveRunning || inFlight || !video.videoWidth) { scheduleLiveFrame(); return; }
+      if (!liveRunning || inFlight || !video.videoWidth) { scheduleFrame(); return; }
       inFlight = true;
       const targetW = 480;
       const targetH = Math.round(video.videoHeight * (targetW / video.videoWidth));
@@ -683,44 +550,45 @@
         const res = await fetch("/api/predict-frame", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ image_base64: dataUrl, apply_clahe: claheToggle.checked, include_annotated: false }),
+          body: JSON.stringify({ image_base64: dataUrl, apply_clahe: applyClahe, include_annotated: false }),
         });
         const data = await res.json();
         if (res.ok && liveRunning) {
-          const ms = Math.round(performance.now() - started);
-          drawAppleOverlay(data);
-          renderReadout(data, ms, true);
+          drawCoverOverlay(data);
+          renderTelemetry(data, Math.round(performance.now() - started), true);
         }
       } catch {} finally {
         inFlight = false;
-        scheduleLiveFrame();
+        scheduleFrame();
       }
     }
 
-    function drawAppleOverlay(data) {
-      const vw = video.clientWidth;
-      const vh = video.clientHeight;
-      if (!vw || !vh || !data.image_size) return;
+    // Exact object-fit: cover coordinate mapping for mirrored video
+    function drawCoverOverlay(data) {
+      const cw = video.clientWidth;
+      const ch = video.clientHeight;
+      if (!cw || !ch || !data.image_size) return;
 
-      overlayCanvas.width = vw;
-      overlayCanvas.height = vh;
+      overlayCanvas.width = cw;
+      overlayCanvas.height = ch;
       const ctx = overlayCanvas.getContext("2d");
-      ctx.clearRect(0, 0, vw, vh);
+      ctx.clearRect(0, 0, cw, ch);
 
-      const sx = vw / data.image_size.width;
-      const sy = vh / data.image_size.height;
+      const iw = data.image_size.width;
+      const ih = data.image_size.height;
+      const scale = Math.max(cw / iw, ch / ih);
+      const offsetX = (cw - iw * scale) / 2;
+      const offsetY = (ch - ih * scale) / 2;
       const color = data.used_fallback_crop ? "#ffd60a" : "#30d158";
 
       for (const item of data.results) {
         const { x, y, w, h } = item.box;
-        // Mirror X coordinate so overlay matches the mirrored FaceTime-style video
-        const mx = vw - (x + w) * sx;
-        const my = y * sy;
-        const mw = w * sx;
-        const mh = h * sy;
-        const corner = Math.min(26, mw * 0.2, mh * 0.2);
+        const mx = cw - (offsetX + (x + w) * scale);
+        const my = offsetY + y * scale;
+        const mw = w * scale;
+        const mh = h * scale;
+        const corner = Math.min(28, mw * 0.2, mh * 0.2);
 
-        // Draw subtle Face-ID corner brackets instead of a heavy box
         ctx.strokeStyle = color;
         ctx.lineWidth = 2.5;
         ctx.lineCap = "round";
@@ -731,112 +599,79 @@
         ctx.moveTo(mx + mw - corner, my + mh); ctx.lineTo(mx + mw, my + mh); ctx.lineTo(mx + mw, my + mh - corner);
         ctx.stroke();
 
-        // Draw 5-point facial landmarks when enabled
-        if (landmarkToggle.checked && item.landmarks && item.landmarks.length) {
-          ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+        if (showLandmarks && item.landmarks && item.landmarks.length) {
+          ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
           for (const lm of item.landmarks) {
-            const lx = vw - lm.x * sx;
-            const ly = lm.y * sy;
+            const lx = cw - (offsetX + lm.x * scale);
+            const ly = offsetY + lm.y * scale;
             ctx.beginPath();
             ctx.arc(lx, ly, 3, 0, Math.PI * 2);
             ctx.fill();
           }
         }
-
-        // Floating pill label above face
-        const label = `${item.emotion.charAt(0).toUpperCase() + item.emotion.slice(1)} ${item.confidence.toFixed(0)}%`;
-        ctx.font = "600 12px -apple-system, 'Plus Jakarta Sans', sans-serif";
-        const tw = ctx.measureText(label).width + 20;
-        const py = Math.max(28, my - 10);
-        const px = mx + (mw - tw) / 2;
-        ctx.fillStyle = "rgba(17, 17, 19, 0.82)";
-        ctx.beginPath();
-        ctx.roundRect(px, py - 22, tw, 24, 12);
-        ctx.fill();
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.fillStyle = "#f5f5f7";
-        ctx.fillText(label, px + 10, py - 6);
       }
     }
 
-    dropzone.onclick = () => fileInput.click();
-    changePhotoBtn.onclick = () => fileInput.click();
-    dropzone.ondragover = (e) => { e.preventDefault(); };
-    dropzone.ondrop = (e) => { e.preventDefault(); if (e.dataTransfer.files.length) runUpload(e.dataTransfer.files[0]); };
-    fileInput.onchange = () => { if (fileInput.files.length) runUpload(fileInput.files[0]); };
-
-    async function runUpload(file) {
-      clearError();
-      lastFile = file;
+    fileInput.onchange = async () => {
+      if (!fileInput.files.length) return;
+      if (stream) stopCamera();
       const form = new FormData();
-      form.append("file", file);
-      form.append("apply_clahe", String(claheToggle.checked));
+      form.append("file", fileInput.files[0]);
+      form.append("apply_clahe", String(applyClahe));
       const started = performance.now();
       try {
         const res = await fetch("/api/predict", { method: "POST", body: form });
         const data = await res.json();
-        if (!res.ok) { showError(data.detail || "Could not analyze image."); return; }
-        dropzone.classList.add("hidden");
-        uploadPreview.src = data.annotated_image;
-        uploadPreview.classList.remove("hidden");
-        changePhotoBtn.classList.remove("hidden");
-        renderReadout(data, Math.round(performance.now() - started), false);
+        if (!res.ok) { toast(data.detail || "Could not analyze photo."); return; }
+        launchView.classList.add("hidden");
+        mediaStage.classList.remove("hidden");
+        video.classList.add("hidden");
+        overlayCanvas.classList.add("hidden");
+        photoPreview.src = data.annotated_image;
+        photoPreview.classList.remove("hidden");
+        telemetryDrawer.classList.remove("closed");
+        renderTelemetry(data, Math.round(performance.now() - started), false);
       } catch {
-        showError("Could not reach the local server.");
+        toast("Could not reach the local server.");
       }
-    }
+    };
 
-    function renderReadout(data, ms, smooth) {
-      emptyReadout.classList.add("hidden");
-      resultReadout.classList.remove("hidden");
-
-      const rawScores = data.results[0].scores;
-      let displayScores = rawScores;
-
-      // Apply EMA temporal smoothing on live video so bars glide smoothly
+    function renderTelemetry(data, ms, smooth) {
+      const raw = data.results[0].scores;
+      let scores = raw;
       if (smooth) {
         const alpha = 0.42;
-        if (!emaScores) {
-          emaScores = { ...rawScores };
-        } else {
-          for (const key of Object.keys(rawScores)) {
-            emaScores[key] = alpha * rawScores[key] + (1 - alpha) * (emaScores[key] ?? rawScores[key]);
+        if (!emaScores) emaScores = { ...raw };
+        else {
+          for (const k of Object.keys(raw)) {
+            emaScores[k] = alpha * raw[k] + (1 - alpha) * (emaScores[k] ?? raw[k]);
           }
         }
-        displayScores = emaScores;
+        scores = emaScores;
       }
 
-      const sorted = Object.entries(displayScores).sort((a, b) => b[1] - a[1]);
+      const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1]);
       const [topLabel, topVal] = sorted[0];
 
-      primaryEmotion.textContent = topLabel;
-      primaryPct.textContent = `${topVal.toFixed(1)}%`;
-      moodSub.textContent = `${data.primary_valence || "Balanced"} · ${data.primary_energy || "Calm"}`;
-      latencyLabel.textContent = `${ms} ms`;
+      hudEmotion.textContent = topLabel;
+      hudMeta.textContent = `${topVal.toFixed(0)}% · ${data.primary_valence || "Balanced"} · ${ms} ms`;
+      drawerEmotion.textContent = topLabel;
+      drawerMood.textContent = `${data.primary_valence || "Balanced"} · ${data.primary_energy || "Calm"}`;
+      drawerPct.textContent = `${topVal.toFixed(1)}%`;
+      latencyText.textContent = `${ms} ms`;
 
-      if (liveRunning) {
-        islandPill.textContent = `${topLabel.charAt(0).toUpperCase() + topLabel.slice(1)} · ${topVal.toFixed(0)}% · ${ms} ms`;
-      }
-
-      spectrum.innerHTML = sorted.map(([label, val], idx) => `
-        <div class="bar-item ${idx === 0 ? "top" : ""}">
-          <div class="bar-meta">
-            <span class="bar-label">${label}</span>
-            <span class="bar-val">${val.toFixed(1)}%</span>
-          </div>
-          <div class="bar-track">
-            <div class="bar-fill" style="width:${Math.max(1.5, Math.min(100, val))}%"></div>
-          </div>
+      bars.innerHTML = sorted.map(([label, val], i) => `
+        <div class="bar-row ${i === 0 ? "top" : ""}">
+          <div class="bar-meta"><span class="bar-name">${label}</span><span class="bar-val">${val.toFixed(1)}%</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.max(1.5, Math.min(100, val))}%"></div></div>
         </div>
       `).join("");
 
       confHistory.push(topVal);
       if (confHistory.length > 24) confHistory.shift();
       const pts = confHistory.map((v, i) => {
-        const x = (i / Math.max(1, confHistory.length - 1)) * 252 + 4;
-        const y = 36 - (Math.min(100, Math.max(0, v)) / 100) * 30;
+        const x = (i / Math.max(1, confHistory.length - 1)) * 232 + 4;
+        const y = 30 - (Math.min(100, Math.max(0, v)) / 100) * 24;
         return `${x.toFixed(1)},${y.toFixed(1)}`;
       }).join(" ");
       sparkLine.setAttribute("points", pts);
