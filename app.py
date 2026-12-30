@@ -48,7 +48,7 @@ def serve_home() -> FileResponse:
 def health() -> dict[str, object]:
     return {
         "status": "ok",
-        "model": "emotion-ferplus-8.onnx",
+        "model": "enet_b0_8_best_afew.onnx (AffectNet EfficientNet-B0)",
         "emotions": EMOTION_LABELS,
     }
 

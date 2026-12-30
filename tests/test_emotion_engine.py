@@ -20,7 +20,7 @@ def test_softmax_sums_to_one() -> None:
 def test_grayscale_clahe_shape() -> None:
     sample = np.full((120, 120, 3), 90, dtype=np.uint8)
     tensor = preprocess_face_grayscale(sample, apply_clahe=True)
-    assert tensor.shape == (1, 1, 64, 64)
+    assert tensor.shape == (1, 3, 224, 224)
     assert tensor.dtype == np.float32
 
 

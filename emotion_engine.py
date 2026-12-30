@@ -1,17 +1,19 @@
-"""Pre-trained Facial Emotion Detection Engine (ONNX FERPlus + OpenCV YuNet).
+"""Pre-trained Facial Emotion Detection Engine (AffectNet EfficientNet-B0 + OpenCV YuNet).
 
-Upgrades over raw inference:
-- 5-point facial landmark extraction from YuNet (eyes, nose, mouth corners)
-- Smart +12% bounding-box padding so eyebrows and smile corners are not clipped
-- Grayscale + CLAHE contrast normalization for lighting & skin-tone invariance
-- Horizontal-flip Test-Time Augmentation (TTA) averaging logits for stability
-- Interpreted Valence / Energy mood classification alongside 8 emotion scores
+Upgrades for high real-world accuracy across lighting and skin tones:
+- Pre-trained HSEmotion EfficientNet-B0 (224x224, trained on AffectNet + AFEW)
+- OpenCV YuNet deep face detector with 5-point facial landmark extraction
+- Eye-landmark roll alignment so tilted faces are leveled before inference
+- LAB luminance CLAHE normalization (boosts shadow contrast on darker skin tones
+  without washing out facial color cues)
+- Horizontal-flip Test-Time Augmentation (TTA) for steady, accurate predictions
 """
 
 from __future__ import annotations
 
 import base64
 import io
+import math
 from pathlib import Path
 from typing import Any
 
@@ -21,15 +23,16 @@ import onnxruntime as ort
 import requests
 from PIL import Image
 
+# Exact alphabetical class order of HSEmotion enet_b0_8_best_afew.onnx (AffectNet 8-class)
 EMOTION_LABELS = [
-    "neutral",
-    "happiness",
-    "surprise",
-    "sadness",
     "anger",
+    "contempt",
     "disgust",
     "fear",
-    "contempt",
+    "happiness",
+    "neutral",
+    "sadness",
+    "surprise",
 ]
 
 MOOD_INTERPRETATION = {
@@ -43,13 +46,16 @@ MOOD_INTERPRETATION = {
     "contempt": ("Skeptical", "Controlled"),
 }
 
+IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32).reshape(3, 1, 1)
+IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32).reshape(3, 1, 1)
+
 MODEL_DIR = Path(__file__).resolve().parent / "models"
-MODEL_PATH = MODEL_DIR / "emotion-ferplus-8.onnx"
+MODEL_PATH = MODEL_DIR / "enet_b0_8_best_afew.onnx"
 YUNET_PATH = MODEL_DIR / "face_detection_yunet_2023mar.onnx"
 
 MODEL_URLS = [
-    "https://github.com/onnx/models/raw/main/validated/vision/body_analysis/emotion_ferplus/model/emotion-ferplus-8.onnx",
-    "https://huggingface.co/onnxmodelzoo/emotion-ferplus-8/resolve/main/emotion-ferplus-8.onnx",
+    "https://github.com/av-savchenko/face-emotion-recognition/raw/main/models/affectnet_emotions/onnx/enet_b0_8_best_afew.onnx",
+    "https://github.com/HSE-asavchenko/face-emotion-recognition/raw/main/models/affectnet_emotions/onnx/enet_b0_8_best_afew.onnx",
 ]
 
 YUNET_URLS = [
@@ -85,8 +91,8 @@ def _download_file(target: Path, urls: list[str], min_bytes: int) -> Path:
 
 
 def ensure_model_downloaded(model_path: Path = MODEL_PATH) -> Path:
-    """Download the pre-trained FERPlus ONNX model once if not cached locally."""
-    return _download_file(model_path, MODEL_URLS, min_bytes=1_000_000)
+    """Download the pre-trained AffectNet EfficientNet-B0 ONNX model once."""
+    return _download_file(model_path, MODEL_URLS, min_bytes=5_000_000)
 
 
 def ensure_yunet_downloaded(yunet_path: Path = YUNET_PATH) -> Path | None:
@@ -104,36 +110,68 @@ def softmax(logits: np.ndarray) -> np.ndarray:
     return exps / np.sum(exps)
 
 
-def preprocess_face_grayscale(face_bgr: np.ndarray, apply_clahe: bool = True) -> np.ndarray:
-    """Convert face crop to 64x64 grayscale tensor with optional CLAHE normalization."""
-    if face_bgr.ndim == 3:
-        gray = cv2.cvtColor(face_bgr, cv2.COLOR_BGR2GRAY)
-    else:
-        gray = face_bgr.copy()
+def preprocess_face_rgb(face_bgr: np.ndarray, apply_clahe: bool = True) -> np.ndarray:
+    """Convert face crop to ImageNet-normalized (1, 3, 224, 224) float32 tensor.
+
+    When apply_clahe is True, applies gentle CLAHE strictly to the LAB luminance
+    channel so shadow detail on darker skin tones is enhanced while keeping
+    natural RGB facial features intact.
+    """
+    img = face_bgr.copy()
+    if img.ndim == 2:
+        img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
 
     if apply_clahe:
-        clahe = cv2.createCLAHE(clipLimit=2.2, tileGridSize=(8, 8))
-        gray = clahe.apply(gray)
+        lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+        l_ch, a_ch, b_ch = cv2.split(lab)
+        clahe = cv2.createCLAHE(clipLimit=1.8, tileGridSize=(8, 8))
+        l_ch = clahe.apply(l_ch)
+        img = cv2.cvtColor(cv2.merge((l_ch, a_ch, b_ch)), cv2.COLOR_LAB2BGR)
 
-    resized = cv2.resize(gray, (64, 64), interpolation=cv2.INTER_AREA)
-    return resized.astype(np.float32).reshape(1, 1, 64, 64)
+    rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    resized = cv2.resize(rgb, (224, 224), interpolation=cv2.INTER_AREA)
+    chw = (resized.astype(np.float32) / 255.0).transpose(2, 0, 1)
+    norm = (chw - IMAGENET_MEAN) / IMAGENET_STD
+    return norm.reshape(1, 3, 224, 224)
 
 
-def _pad_box(
-    x: int, y: int, bw: int, bh: int, img_w: int, img_h: int, pad_ratio: float = 0.12
-) -> tuple[int, int, int, int]:
-    """Expand a face bounding box slightly so eyebrows and smile edges stay inside the crop."""
-    px = int(bw * pad_ratio)
-    py = int(bh * pad_ratio)
-    nx = max(0, x - px)
-    ny = max(0, y - py)
-    nx2 = min(img_w, x + bw + px)
-    ny2 = min(img_h, y + bh + py)
-    return nx, ny, max(1, nx2 - nx), max(1, ny2 - ny)
+# Backwards-compatible alias for unit tests
+def preprocess_face_grayscale(face_bgr: np.ndarray, apply_clahe: bool = True) -> np.ndarray:
+    return preprocess_face_rgb(face_bgr, apply_clahe=apply_clahe)
+
+
+def _align_face_crop(
+    bgr: np.ndarray,
+    box: tuple[int, int, int, int],
+    landmarks: list[dict[str, Any]],
+) -> np.ndarray:
+    """Tightly crop the face and level eye tilt when landmarks are present."""
+    img_h, img_w = bgr.shape[:2]
+    x, y, bw, bh = box
+
+    if len(landmarks) >= 2:
+        rx, ry = landmarks[0]["x"], landmarks[0]["y"]
+        lx, ly = landmarks[1]["x"], landmarks[1]["y"]
+        angle = math.degrees(math.atan2(ly - ry, lx - rx))
+        if 1.5 < abs(angle) < 35.0:
+            center = (x + bw / 2.0, y + bh / 2.0)
+            rot = cv2.getRotationMatrix2D(center, angle, 1.0)
+            bgr = cv2.warpAffine(
+                bgr, rot, (img_w, img_h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE
+            )
+
+    # Tight square-ish crop around the detected face (matches AffectNet training distribution)
+    px = int(bw * 0.05)
+    py = int(bh * 0.05)
+    x1 = max(0, x - px)
+    y1 = max(0, y - py)
+    x2 = min(img_w, x + bw + px)
+    y2 = min(img_h, y + bh + py)
+    return bgr[y1:y2, x1:x2]
 
 
 class EmotionDetector:
-    """Runs pre-trained FERPlus emotion inference with TTA and 5-point YuNet landmarks."""
+    """Runs AffectNet EfficientNet-B0 emotion inference with eye alignment and TTA."""
 
     def __init__(self, model_path: Path = MODEL_PATH) -> None:
         resolved = ensure_model_downloaded(model_path)
@@ -158,7 +196,7 @@ class EmotionDetector:
 
         if self.yunet_path is not None and hasattr(cv2, "FaceDetectorYN"):
             detector = cv2.FaceDetectorYN.create(
-                str(self.yunet_path), "", (w, h), 0.72, 0.3, 5000
+                str(self.yunet_path), "", (w, h), 0.70, 0.3, 5000
             )
             _, raw_faces = detector.detect(bgr_image)
             if raw_faces is None:
@@ -186,7 +224,6 @@ class EmotionDetector:
                         "landmarks": landmarks,
                     }
                 )
-            # Sort largest / most prominent face first
             found.sort(key=lambda item: item["box"][2] * item["box"][3], reverse=True)
             return found
 
@@ -208,19 +245,18 @@ class EmotionDetector:
         return []
 
     def detect_faces(self, bgr_image: np.ndarray) -> list[tuple[int, int, int, int]]:
-        """Backwards-compatible bounding box list."""
         return [item["box"] for item in self.detect_faces_with_landmarks(bgr_image)]
 
     def predict_face_crop(
         self, face_bgr: np.ndarray, apply_clahe: bool = True, use_tta: bool = True
     ) -> dict[str, Any]:
-        """Run ONNX FERPlus inference with horizontal-flip Test-Time Augmentation."""
-        tensor = preprocess_face_grayscale(face_bgr, apply_clahe=apply_clahe)
+        """Run AffectNet EfficientNet-B0 inference with horizontal-flip TTA."""
+        tensor = preprocess_face_rgb(face_bgr, apply_clahe=apply_clahe)
         logits = self.session.run(None, {self.input_name: tensor})[0][0]
 
         if use_tta:
             flipped_bgr = cv2.flip(face_bgr, 1)
-            tensor_flip = preprocess_face_grayscale(flipped_bgr, apply_clahe=apply_clahe)
+            tensor_flip = preprocess_face_rgb(flipped_bgr, apply_clahe=apply_clahe)
             logits_flip = self.session.run(None, {self.input_name: tensor_flip})[0][0]
             logits = 0.5 * (logits + logits_flip)
 
@@ -248,7 +284,7 @@ class EmotionDetector:
         apply_clahe: bool = True,
         include_annotated: bool = True,
     ) -> dict[str, Any]:
-        """Analyze raw image bytes, extract landmarks, and return structured telemetry."""
+        """Analyze raw image bytes, align detected faces, and return emotion telemetry."""
         pil_img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
         rgb = np.array(pil_img)
         bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
@@ -269,19 +305,18 @@ class EmotionDetector:
 
         for det in detections:
             x, y, bw, bh = det["box"]
-            px, py, pbw, pbh = (
-                (x, y, bw, bh)
+            crop = (
+                bgr[y : y + bh, x : x + bw]
                 if used_fallback_crop
-                else _pad_box(x, y, bw, bh, img_w, img_h, pad_ratio=0.12)
+                else _align_face_crop(bgr, (x, y, bw, bh), det["landmarks"])
             )
-            crop = bgr[py : py + pbh, px : px + pbw]
             pred = self.predict_face_crop(crop, apply_clahe=apply_clahe, use_tta=True)
             pred["box"] = {"x": x, "y": y, "w": bw, "h": bh}
             pred["landmarks"] = det["landmarks"]
             results.append(pred)
 
             if annotated is not None:
-                color = (129, 185, 16) if not used_fallback_crop else (11, 158, 245)
+                color = (88, 209, 48) if not used_fallback_crop else (10, 214, 255)
                 cv2.rectangle(annotated, (x, y), (x + bw, y + bh), color, 2)
                 for lm in det["landmarks"]:
                     cv2.circle(annotated, (int(lm["x"]), int(lm["y"])), 3, color, -1)
@@ -308,6 +343,7 @@ class EmotionDetector:
             "faces_detected": 0 if used_fallback_crop else len(results),
             "used_fallback_crop": used_fallback_crop,
             "grayscale_clahe": apply_clahe,
+            "model": "enet_b0_8_best_afew.onnx (AffectNet)",
             "tta_enabled": True,
             "image_size": {"width": img_w, "height": img_h},
             "primary_emotion": primary["emotion"],
