@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Facial Emotion Detection Agent</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --card: #161d26;
+      --border: #263140;
+      --text: #eef2f6;
+      --muted: #9aa7b8;
+      --accent: #34d399;
+      --accent-soft: rgba(52, 211, 153, 0.14);
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 28px 20px 60px; }
+    header { margin-bottom: 24px; }
+    h1 { margin: 0 0 6px; font-size: 1.75rem; font-weight: 700; }
+    .sub { margin: 0; color: var(--muted); font-size: 0.96rem; }
+    .tabs { display: flex; gap: 10px; margin-bottom: 18px; }
+    .tab {
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 10px 18px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+    .tab.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+    }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .dropzone:hover { border-color: var(--accent); }
+    video, .preview-img {
+      width: 100%;
+      border-radius: 10px;
+      background: #090d11;
+      display: block;
+      max-height: 360px;
+      object-fit: contain;
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; align-items: center; }
+    button.primary {
+      background: var(--accent);
+      color: #062116;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 9px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 9px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    label.toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 0.85rem;
+      text-transform: capitalize;
+    }
+    .big-result {
+      font-size: 2rem;
+      font-weight: 800;
+      margin: 6px 0 4px;
+      text-transform: capitalize;
+    }
+    .bar-row { margin: 10px 0; }
+    .bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      margin-bottom: 4px;
+      text-transform: capitalize;
+    }
+    .bar-track {
+      height: 8px;
+      background: #0b1015;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Facial Emotion Detection Agent</h1>
+      <p class="sub">Pre-trained FERPlus ONNX model with grayscale CLAHE normalization for live webcam frames and uploaded photos.</p>
+    </header>
+
+    <div class="tabs">
+      <button class="tab active" id="tabUpload" type="button">Upload Photo</button>
+      <button class="tab" id="tabWebcam" type="button">Live Webcam</button>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div id="uploadPane">
+          <div class="dropzone" id="dropzone">
+            <p style="margin:0 0 6px; font-weight:600;">Click to choose a face photo or drag it here</p>
+            <p class="muted" style="margin:0;">Supports JPG, PNG, and WEBP</p>
+            <input type="file" id="fileInput" accept="image/*" class="hidden" />
+          </div>
+        </div>
+
+        <div id="webcamPane" class="hidden">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="canvas" class="hidden"></canvas>
+          <div class="controls">
+            <button class="primary" id="startCamBtn" type="button">Start Camera</button>
+            <button class="secondary" id="captureBtn" type="button">Capture &amp; Detect</button>
+            <button class="secondary" id="stopCamBtn" type="button">Stop</button>
+          </div>
+        </div>
+
+        <div class="controls" style="margin-top:16px;">
+          <label class="toggle">
+            <input type="checkbox" id="claheToggle" checked />
+            Apply grayscale CLAHE normalization (improves dark skin-tone contrast)
+          </label>
+        </div>
+
+        <div id="previewBox" class="hidden" style="margin-top:16px;">
+          <p class="muted" style="margin:0 0 8px;">Annotated detection</p>
+          <img id="previewImg" class="preview-img" alt="Annotated face preview" />
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="badge" id="statusBadge">Waiting for image</span>
+        <div class="big-result" id="primaryEmotion">--</div>
+        <p class="muted" id="metaLine">Upload a photo or capture a live webcam frame to run emotion inference.</p>
+        <div id="bars" style="margin-top:18px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tabUpload = document.getElementById("tabUpload");
+    const tabWebcam = document.getElementById("tabWebcam");
+    const uploadPane = document.getElementById("uploadPane");
+    const webcamPane = document.getElementById("webcamPane");
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const claheToggle = document.getElementById("claheToggle");
+    const previewBox = document.getElementById("previewBox");
+    const previewImg = document.getElementById("previewImg");
+    const statusBadge = document.getElementById("statusBadge");
+    const primaryEmotion = document.getElementById("primaryEmotion");
+    const metaLine = document.getElementById("metaLine");
+    const bars = document.getElementById("bars");
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    let stream = null;
+
+    function switchTab(mode) {
+      const isUpload = mode === "upload";
+      tabUpload.classList.toggle("active", isUpload);
+      tabWebcam.classList.toggle("active", !isUpload);
+      uploadPane.classList.toggle("hidden", !isUpload);
+      webcamPane.classList.toggle("hidden", isUpload);
+      if (isUpload) stopCamera();
+    }
+
+    tabUpload.onclick = () => switchTab("upload");
+    tabWebcam.onclick = () => switchTab("webcam");
+
+    dropzone.onclick = () => fileInput.click();
+    dropzone.ondragover = (e) => { e.preventDefault(); dropzone.style.borderColor = "#34d399"; };
+    dropzone.ondragleave = () => { dropzone.style.borderColor = "#263140"; };
+    dropzone.ondrop = (e) => {
+      e.preventDefault();
+      dropzone.style.borderColor = "#263140";
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    };
+    fileInput.onchange = () => { if (fileInput.files.length) handleFile(fileInput.files[0]); };
+
+    async function handleFile(file) {
+      statusBadge.textContent = "Running inference...";
+      const form = new FormData();
+      form.append("file", file);
+      form.append("apply_clahe", String(claheToggle.checked));
+      const res = await fetch("/api/predict", { method: "POST", body: form });
+      const data = await res.json();
+      if (!res.ok) {
+        statusBadge.textContent = "Error";
+        metaLine.textContent = data.detail || "Prediction failed.";
+        return;
+      }
+      renderResult(data);
+    }
+
+    document.getElementById("startCamBtn").onclick = async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        video.srcObject = stream;
+        statusBadge.textContent = "Camera live";
+      } catch (err) {
+        statusBadge.textContent = "Camera blocked";
+        metaLine.textContent = "Allow webcam permissions in your browser to capture live frames.";
+      }
+    };
+
+    function stopCamera() {
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop());
+        stream = null;
+      }
+    }
+    document.getElementById("stopCamBtn").onclick = stopCamera;
+
+    document.getElementById("captureBtn").onclick = async () => {
+      if (!video.videoWidth) {
+        metaLine.textContent = "Start the camera first before capturing a frame.";
+        return;
+      }
+      statusBadge.textContent = "Running inference...";
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
+      const res = await fetch("/api/predict-frame", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image_base64: dataUrl, apply_clahe: claheToggle.checked }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        statusBadge.textContent = "Error";
+        metaLine.textContent = data.detail || "Frame analysis failed.";
+        return;
+      }
+      renderResult(data);
+    };
+
+    function renderResult(data) {
+      statusBadge.textContent = data.used_fallback_crop
+        ? "Analyzed full crop"
+        : `${data.faces_detected} face(s) detected`;
+      primaryEmotion.textContent = `${data.primary_emotion} (${data.primary_confidence.toFixed(1)}%)`;
+      metaLine.textContent = data.grayscale_clahe
+        ? "Preprocessed with 64x64 grayscale + CLAHE normalization."
+        : "Preprocessed with standard 64x64 grayscale.";
+      previewImg.src = data.annotated_image;
+      previewBox.classList.remove("hidden");
+
+      const scores = data.results[0].scores;
+      bars.innerHTML = Object.entries(scores)
+        .map(([label, pct]) => `
+          <div class="bar-row">
+            <div class="bar-head"><span>${label}</span><span>${pct.toFixed(1)}%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, pct)}%"></div></div>
+          </div>
+        `).join("");
+    }
+  </script>
+</body>
+</html>
