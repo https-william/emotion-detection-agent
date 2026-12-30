@@ -1,261 +1,670 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" data-theme="dark">
 <head>
-  <meta charset="UTF-8" />
+  <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Facial Emotion Detection Agent</title>
+  <title>Facial Emotion Detection Studio</title>
+  <meta name="description" content="Pre-trained FERPlus ONNX facial emotion detector with live webcam capture, photo upload, and grayscale CLAHE normalization." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0f1419;
-      --card: #161d26;
-      --border: #263140;
-      --text: #eef2f6;
-      --muted: #9aa7b8;
-      --accent: #34d399;
-      --accent-soft: rgba(52, 211, 153, 0.14);
+      --canvas: #09090b;
+      --surface: #111114;
+      --raised: #18181c;
+      --sunken: #060608;
+      --hairline: rgba(255, 255, 255, 0.12);
+      --hairline-strong: rgba(255, 255, 255, 0.22);
+      --ink: #f4f4f5;
+      --ink-muted: #a1a1aa;
+      --ink-faint: #71717a;
+      --accent: #10b981;
+      --accent-ink: #042f2e;
+      --accent-soft: rgba(16, 185, 129, 0.14);
       --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --danger: #ef4444;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --font-sans: "Outfit", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
     }
+
+    html[data-theme="light"] {
+      --canvas: #eef0f3;
+      --surface: #ffffff;
+      --raised: #f6f7f9;
+      --sunken: #e4e7ec;
+      --hairline: rgba(15, 23, 42, 0.15);
+      --hairline-strong: rgba(15, 23, 42, 0.26);
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --ink-faint: #64748b;
+      --accent: #047857;
+      --accent-ink: #ffffff;
+      --accent-soft: rgba(4, 120, 87, 0.11);
+      --warn: #b45309;
+      --warn-soft: rgba(180, 83, 9, 0.11);
+    }
+
+    html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after {
+      transition: none !important;
+    }
+
     * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; overflow-x: hidden; }
     body {
-      margin: 0;
-      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      font-family: var(--font-sans);
+      background: var(--canvas);
+      color: var(--ink);
       line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      font-optical-sizing: auto;
+      font-synthesis: none;
+      min-height: 100dvh;
     }
-    .wrap { max-width: 1040px; margin: 0 auto; padding: 28px 20px 60px; }
-    header { margin-bottom: 24px; }
-    h1 { margin: 0 0 6px; font-size: 1.75rem; font-weight: 700; }
-    .sub { margin: 0; color: var(--muted); font-size: 0.96rem; }
-    .tabs { display: flex; gap: 10px; margin-bottom: 18px; }
-    .tab {
-      background: var(--card);
-      color: var(--muted);
-      border: 1px solid var(--border);
-      padding: 10px 18px;
-      border-radius: 10px;
-      cursor: pointer;
+
+    .topbar {
+      height: 60px;
+      border-bottom: 1px solid var(--hairline);
+      background: var(--surface);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .topbar-inner {
+      max-width: 1180px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
       font-weight: 600;
-      font-size: 0.92rem;
+      font-size: 0.98rem;
+      letter-spacing: -0.01em;
     }
-    .tab.active {
-      background: var(--accent-soft);
-      color: var(--accent);
-      border-color: var(--accent);
-    }
-    .grid {
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      border: 1px solid var(--hairline-strong);
+      background: var(--raised);
       display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 20px;
+      place-items: center;
+      color: var(--accent);
+      flex-shrink: 0;
     }
-    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .model-tag {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+      background: var(--raised);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-sm);
+      padding: 5px 10px;
+      white-space: nowrap;
+    }
+
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 20px 56px;
+    }
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.55rem, 2.6vw, 2.05rem);
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      text-wrap: balance;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--ink-muted);
+      font-size: 0.96rem;
+      max-width: 62ch;
+      text-wrap: pretty;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-md);
+      padding: 4px;
+      gap: 4px;
+    }
+    .seg-btn {
+      min-height: 38px;
+      padding: 0 16px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-weight: 500;
+      font-size: 0.9rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+    }
+    .seg-btn:hover { color: var(--ink); }
+    .seg-btn.active {
+      background: var(--raised);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 880px) {
+      .workspace { grid-template-columns: 1fr; }
+      .model-tag { display: none; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-lg);
       padding: 20px;
     }
-    .dropzone {
-      border: 2px dashed var(--border);
-      border-radius: 12px;
-      padding: 36px 20px;
-      text-align: center;
-      cursor: pointer;
-      transition: border-color 0.2s;
-    }
-    .dropzone:hover { border-color: var(--accent); }
-    video, .preview-img {
-      width: 100%;
-      border-radius: 10px;
-      background: #090d11;
-      display: block;
-      max-height: 360px;
-      object-fit: contain;
-    }
-    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; align-items: center; }
-    button.primary {
-      background: var(--accent);
-      color: #062116;
-      border: none;
-      padding: 10px 16px;
-      border-radius: 9px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    button.secondary {
-      background: transparent;
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 10px 14px;
-      border-radius: 9px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    label.toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.88rem;
-      color: var(--muted);
-      cursor: pointer;
-    }
-    .badge {
-      display: inline-block;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-weight: 700;
-      font-size: 0.85rem;
-      text-transform: capitalize;
-    }
-    .big-result {
-      font-size: 2rem;
-      font-weight: 800;
-      margin: 6px 0 4px;
-      text-transform: capitalize;
-    }
-    .bar-row { margin: 10px 0; }
-    .bar-head {
+    .panel-head {
       display: flex;
+      align-items: center;
       justify-content: space-between;
-      font-size: 0.88rem;
-      margin-bottom: 4px;
-      text-transform: capitalize;
+      gap: 12px;
+      margin-bottom: 16px;
     }
-    .bar-track {
-      height: 8px;
-      background: #0b1015;
-      border-radius: 999px;
+    .panel-title {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .stage {
+      position: relative;
+      background: var(--sunken);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-md);
+      min-height: 340px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
       overflow: hidden;
     }
-    .bar-fill {
-      height: 100%;
-      background: var(--accent);
-      border-radius: 999px;
-      transition: width 0.25s ease;
+    .reticle::before, .reticle::after {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-color: var(--hairline-strong);
+      border-style: solid;
+      pointer-events: none;
     }
-    .muted { color: var(--muted); font-size: 0.88rem; }
-    .hidden { display: none; }
+    .reticle::before { top: 12px; left: 12px; border-width: 1.5px 0 0 1.5px; }
+    .reticle::after { bottom: 12px; right: 12px; border-width: 0 1.5px 1.5px 0; }
+
+    .dropzone {
+      width: 100%;
+      min-height: 340px;
+      padding: 36px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      transition: background-color 160ms var(--ease-out);
+    }
+    .dropzone:hover, .dropzone.dragover { background: var(--accent-soft); }
+    .upload-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      border: 1px solid var(--hairline-strong);
+      background: var(--surface);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      margin-bottom: 14px;
+    }
+    .drop-title { font-weight: 600; font-size: 1rem; margin: 0 0 4px; }
+    .drop-hint { margin: 0; color: var(--ink-muted); font-size: 0.88rem; }
+
+    video, .annotated-img {
+      width: 100%;
+      max-height: 420px;
+      object-fit: contain;
+      display: block;
+      background: var(--sunken);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .btn {
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-md);
+      font-family: var(--font-sans);
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+      border: 1px solid transparent;
+      transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:focus-visible, .seg-btn:focus-visible, .dropzone:focus-visible, input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-secondary {
+      background: var(--raised);
+      color: var(--ink);
+      border-color: var(--hairline-strong);
+    }
+    .btn-secondary:hover { border-color: var(--ink-muted); }
+    .btn-icon {
+      min-width: 40px;
+      min-height: 40px;
+      padding: 0 12px;
+    }
+
+    .check-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 0.88rem;
+      color: var(--ink-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .check-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .status-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      font-weight: 500;
+      background: var(--raised);
+      border: 1px solid var(--hairline);
+      color: var(--ink-muted);
+    }
+    .status-tag.ok { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+    .status-tag.warn { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
+
+    .hero-metric {
+      margin: 14px 0 4px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .hero-emotion {
+      font-size: 1.85rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      text-transform: capitalize;
+    }
+    .hero-pct {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 1.35rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .verdict {
+      margin: 0 0 18px;
+      font-size: 0.88rem;
+      color: var(--ink-muted);
+    }
+
+    .spectrum { display: flex; flex-direction: column; gap: 11px; }
+    .spec-row { display: flex; flex-direction: column; gap: 5px; }
+    .spec-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.86rem;
+    }
+    .spec-name { text-transform: capitalize; color: var(--ink); font-weight: 500; }
+    .spec-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-muted);
+    }
+    .spec-track {
+      height: 7px;
+      border-radius: 999px;
+      background: var(--sunken);
+      overflow: hidden;
+    }
+    .spec-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--ink-faint);
+      transition: width 260ms var(--ease-out);
+    }
+    .spec-row.top .spec-fill { background: var(--accent); }
+    .spec-row.top .spec-val { color: var(--accent); font-weight: 600; }
+
+    .empty-state {
+      padding: 28px 12px;
+      text-align: center;
+      color: var(--ink-muted);
+      font-size: 0.9rem;
+    }
+    .error-banner {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+      font-size: 0.88rem;
+    }
+    html[data-theme="light"] .error-banner { color: #b91c1c; }
+
+    .hidden { display: none !important; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <h1>Facial Emotion Detection Agent</h1>
-      <p class="sub">Pre-trained FERPlus ONNX model with grayscale CLAHE normalization for live webcam frames and uploaded photos.</p>
-    </header>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 8V6a2 2 0 0 1 2-2h2" />
+            <path d="M4 16v2a2 2 0 0 0 2 2h2" />
+            <path d="M16 4h2a2 2 0 0 1 2 2v2" />
+            <path d="M16 20h2a2 2 0 0 0 2-2v-2" />
+            <circle cx="12" cy="11" r="3" />
+            <path d="M8.5 16.5a5 5 0 0 1 7 0" />
+          </svg>
+        </span>
+        <span>Emotion Detection Studio</span>
+      </div>
+      <div class="topbar-actions">
+        <span class="model-tag">FERPlus ONNX + YuNet</span>
+        <button class="btn btn-secondary btn-icon" id="themeBtn" type="button" aria-label="Toggle light and dark theme">Light</button>
+      </div>
+    </div>
+  </header>
 
-    <div class="tabs">
-      <button class="tab active" id="tabUpload" type="button">Upload Photo</button>
-      <button class="tab" id="tabWebcam" type="button">Live Webcam</button>
+  <main>
+    <div class="header-row">
+      <div>
+        <h1>Facial emotion detection</h1>
+        <p class="subtitle">Run real-time inference from a live webcam frame or uploaded portrait using 64x64 grayscale CLAHE normalization.</p>
+      </div>
+      <div class="segmented" role="tablist" aria-label="Input source">
+        <button class="seg-btn active" id="tabUpload" role="tab" aria-selected="true" type="button">Upload photo</button>
+        <button class="seg-btn" id="tabWebcam" role="tab" aria-selected="false" type="button">Live webcam</button>
+      </div>
     </div>
 
-    <div class="grid">
-      <div class="card">
+    <div class="workspace">
+      <section class="panel" aria-label="Image viewfinder">
+        <div class="panel-head">
+          <h2 class="panel-title">Optical stage</h2>
+          <span class="status-tag" id="stageStatus">Ready for input</span>
+        </div>
+
         <div id="uploadPane">
-          <div class="dropzone" id="dropzone">
-            <p style="margin:0 0 6px; font-weight:600;">Click to choose a face photo or drag it here</p>
-            <p class="muted" style="margin:0;">Supports JPG, PNG, and WEBP</p>
+          <div class="stage reticle">
+            <button class="dropzone" id="dropzone" type="button">
+              <span class="upload-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 16V4" />
+                  <path d="m7 9 5-5 5 5" />
+                  <path d="M4 20h16" />
+                </svg>
+              </span>
+              <p class="drop-title">Drop a face portrait or click to browse</p>
+              <p class="drop-hint">JPG, PNG, or WEBP processed locally on CPU</p>
+            </button>
+            <img id="uploadPreview" class="annotated-img hidden" alt="Annotated face detection result" />
             <input type="file" id="fileInput" accept="image/*" class="hidden" />
+          </div>
+          <div class="toolbar">
+            <label class="check-row">
+              <input type="checkbox" id="claheToggle" checked />
+              <span>Grayscale CLAHE normalization (skin-tone contrast balance)</span>
+            </label>
+            <div class="btn-group">
+              <button class="btn btn-secondary hidden" id="changePhotoBtn" type="button">Choose another</button>
+            </div>
           </div>
         </div>
 
         <div id="webcamPane" class="hidden">
-          <video id="video" autoplay playsinline muted></video>
-          <canvas id="canvas" class="hidden"></canvas>
-          <div class="controls">
-            <button class="primary" id="startCamBtn" type="button">Start Camera</button>
-            <button class="secondary" id="captureBtn" type="button">Capture &amp; Detect</button>
-            <button class="secondary" id="stopCamBtn" type="button">Stop</button>
+          <div class="stage reticle">
+            <video id="video" autoplay playsinline muted class="hidden"></video>
+            <img id="webcamPreview" class="annotated-img hidden" alt="Captured webcam frame with emotion overlay" />
+            <div id="camPlaceholder" class="empty-state">
+              <p style="margin:0 0 6px; font-weight:600; color:var(--ink);">Camera is off</p>
+              <p style="margin:0;">Start your camera to capture a live frame and detect facial expression.</p>
+            </div>
+            <canvas id="canvas" class="hidden"></canvas>
+          </div>
+          <div class="toolbar">
+            <div class="btn-group">
+              <button class="btn btn-primary" id="startCamBtn" type="button">Start camera</button>
+              <button class="btn btn-secondary hidden" id="captureBtn" type="button">Capture frame</button>
+              <button class="btn btn-secondary hidden" id="liveAgainBtn" type="button">Resume live feed</button>
+              <button class="btn btn-secondary hidden" id="stopCamBtn" type="button">Stop</button>
+            </div>
           </div>
         </div>
 
-        <div class="controls" style="margin-top:16px;">
-          <label class="toggle">
-            <input type="checkbox" id="claheToggle" checked />
-            Apply grayscale CLAHE normalization (improves dark skin-tone contrast)
-          </label>
+        <div id="errorBox" class="error-banner hidden" role="alert"></div>
+      </section>
+
+      <aside class="panel" aria-label="Emotion readout">
+        <div class="panel-head">
+          <h2 class="panel-title">Prediction readout</h2>
+          <span class="status-tag" id="confidenceTag">Idle</span>
         </div>
 
-        <div id="previewBox" class="hidden" style="margin-top:16px;">
-          <p class="muted" style="margin:0 0 8px;">Annotated detection</p>
-          <img id="previewImg" class="preview-img" alt="Annotated face preview" />
+        <div id="emptyReadout" class="empty-state">
+          <p style="margin:0 0 6px; font-weight:600; color:var(--ink);">No frame analyzed yet</p>
+          <p style="margin:0;">Upload a portrait or capture a webcam snapshot to view all eight emotion probabilities.</p>
         </div>
-      </div>
 
-      <div class="card">
-        <span class="badge" id="statusBadge">Waiting for image</span>
-        <div class="big-result" id="primaryEmotion">--</div>
-        <p class="muted" id="metaLine">Upload a photo or capture a live webcam frame to run emotion inference.</p>
-        <div id="bars" style="margin-top:18px;"></div>
-      </div>
+        <div id="resultReadout" class="hidden">
+          <div class="hero-metric">
+            <span class="hero-emotion" id="primaryEmotion">Neutral</span>
+            <span class="hero-pct" id="primaryPct">0.0%</span>
+          </div>
+          <p class="verdict" id="verdictText">Waiting for inference.</p>
+          <div class="spectrum" id="spectrum"></div>
+        </div>
+      </aside>
     </div>
-  </div>
+  </main>
 
   <script>
+    const html = document.documentElement;
+    const themeBtn = document.getElementById("themeBtn");
     const tabUpload = document.getElementById("tabUpload");
     const tabWebcam = document.getElementById("tabWebcam");
     const uploadPane = document.getElementById("uploadPane");
     const webcamPane = document.getElementById("webcamPane");
     const dropzone = document.getElementById("dropzone");
     const fileInput = document.getElementById("fileInput");
+    const uploadPreview = document.getElementById("uploadPreview");
+    const changePhotoBtn = document.getElementById("changePhotoBtn");
     const claheToggle = document.getElementById("claheToggle");
-    const previewBox = document.getElementById("previewBox");
-    const previewImg = document.getElementById("previewImg");
-    const statusBadge = document.getElementById("statusBadge");
+    const stageStatus = document.getElementById("stageStatus");
+    const confidenceTag = document.getElementById("confidenceTag");
+    const emptyReadout = document.getElementById("emptyReadout");
+    const resultReadout = document.getElementById("resultReadout");
     const primaryEmotion = document.getElementById("primaryEmotion");
-    const metaLine = document.getElementById("metaLine");
-    const bars = document.getElementById("bars");
-    const video = document.getElementById("video");
-    const canvas = document.getElementById("canvas");
-    let stream = null;
+    const primaryPct = document.getElementById("primaryPct");
+    const verdictText = document.getElementById("verdictText");
+    const spectrum = document.getElementById("spectrum");
+    const errorBox = document.getElementById("errorBox");
 
-    function switchTab(mode) {
+    const video = document.getElementById("video");
+    const webcamPreview = document.getElementById("webcamPreview");
+    const camPlaceholder = document.getElementById("camPlaceholder");
+    const canvas = document.getElementById("canvas");
+    const startCamBtn = document.getElementById("startCamBtn");
+    const captureBtn = document.getElementById("captureBtn");
+    const liveAgainBtn = document.getElementById("liveAgainBtn");
+    const stopCamBtn = document.getElementById("stopCamBtn");
+
+    let stream = null;
+    let lastFile = null;
+
+    themeBtn.onclick = () => {
+      html.classList.add("theme-switching");
+      const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      html.setAttribute("data-theme", next);
+      themeBtn.textContent = next === "dark" ? "Light" : "Dark";
+      requestAnimationFrame(() => html.classList.remove("theme-switching"));
+    };
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.classList.remove("hidden");
+    }
+    function clearError() {
+      errorBox.classList.add("hidden");
+      errorBox.textContent = "";
+    }
+
+    function setTab(mode) {
+      clearError();
       const isUpload = mode === "upload";
       tabUpload.classList.toggle("active", isUpload);
       tabWebcam.classList.toggle("active", !isUpload);
+      tabUpload.setAttribute("aria-selected", String(isUpload));
+      tabWebcam.setAttribute("aria-selected", String(!isUpload));
       uploadPane.classList.toggle("hidden", !isUpload);
       webcamPane.classList.toggle("hidden", isUpload);
       if (isUpload) stopCamera();
     }
 
-    tabUpload.onclick = () => switchTab("upload");
-    tabWebcam.onclick = () => switchTab("webcam");
+    tabUpload.onclick = () => setTab("upload");
+    tabWebcam.onclick = () => setTab("webcam");
 
     dropzone.onclick = () => fileInput.click();
-    dropzone.ondragover = (e) => { e.preventDefault(); dropzone.style.borderColor = "#34d399"; };
-    dropzone.ondragleave = () => { dropzone.style.borderColor = "#263140"; };
+    changePhotoBtn.onclick = () => fileInput.click();
+    dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add("dragover"); };
+    dropzone.ondragleave = () => dropzone.classList.remove("dragover");
     dropzone.ondrop = (e) => {
       e.preventDefault();
-      dropzone.style.borderColor = "#263140";
-      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) runUpload(e.dataTransfer.files[0]);
     };
-    fileInput.onchange = () => { if (fileInput.files.length) handleFile(fileInput.files[0]); };
+    fileInput.onchange = () => { if (fileInput.files.length) runUpload(fileInput.files[0]); };
+    claheToggle.onchange = () => { if (lastFile && !uploadPane.classList.contains("hidden")) runUpload(lastFile); };
 
-    async function handleFile(file) {
-      statusBadge.textContent = "Running inference...";
+    async function runUpload(file) {
+      clearError();
+      lastFile = file;
+      stageStatus.textContent = "Running inference...";
+      stageStatus.className = "status-tag";
+
       const form = new FormData();
       form.append("file", file);
       form.append("apply_clahe", String(claheToggle.checked));
-      const res = await fetch("/api/predict", { method: "POST", body: form });
-      const data = await res.json();
-      if (!res.ok) {
-        statusBadge.textContent = "Error";
-        metaLine.textContent = data.detail || "Prediction failed.";
-        return;
+
+      try {
+        const res = await fetch("/api/predict", { method: "POST", body: form });
+        const data = await res.json();
+        if (!res.ok) {
+          showError(data.detail || "Could not analyze that image.");
+          stageStatus.textContent = "Analysis failed";
+          return;
+        }
+        dropzone.classList.add("hidden");
+        uploadPreview.src = data.annotated_image;
+        uploadPreview.classList.remove("hidden");
+        changePhotoBtn.classList.remove("hidden");
+        renderReadout(data);
+      } catch {
+        showError("Could not reach the local server. Make sure app.py is running.");
       }
-      renderResult(data);
     }
 
-    document.getElementById("startCamBtn").onclick = async () => {
+    startCamBtn.onclick = async () => {
+      clearError();
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
         video.srcObject = stream;
-        statusBadge.textContent = "Camera live";
-      } catch (err) {
-        statusBadge.textContent = "Camera blocked";
-        metaLine.textContent = "Allow webcam permissions in your browser to capture live frames.";
+        video.classList.remove("hidden");
+        webcamPreview.classList.add("hidden");
+        camPlaceholder.classList.add("hidden");
+        startCamBtn.classList.add("hidden");
+        captureBtn.classList.remove("hidden");
+        liveAgainBtn.classList.add("hidden");
+        stopCamBtn.classList.remove("hidden");
+        stageStatus.textContent = "Camera live";
+        stageStatus.className = "status-tag ok";
+      } catch {
+        showError("Camera access was blocked. Allow webcam permission in your browser settings.");
       }
     };
 
@@ -264,50 +673,93 @@
         stream.getTracks().forEach((t) => t.stop());
         stream = null;
       }
+      video.srcObject = null;
+      video.classList.add("hidden");
+      webcamPreview.classList.add("hidden");
+      camPlaceholder.classList.remove("hidden");
+      startCamBtn.classList.remove("hidden");
+      captureBtn.classList.add("hidden");
+      liveAgainBtn.classList.add("hidden");
+      stopCamBtn.classList.add("hidden");
     }
-    document.getElementById("stopCamBtn").onclick = stopCamera;
+    stopCamBtn.onclick = () => {
+      stopCamera();
+      stageStatus.textContent = "Camera stopped";
+      stageStatus.className = "status-tag";
+    };
 
-    document.getElementById("captureBtn").onclick = async () => {
-      if (!video.videoWidth) {
-        metaLine.textContent = "Start the camera first before capturing a frame.";
-        return;
-      }
-      statusBadge.textContent = "Running inference...";
+    liveAgainBtn.onclick = () => {
+      webcamPreview.classList.add("hidden");
+      video.classList.remove("hidden");
+      liveAgainBtn.classList.add("hidden");
+      captureBtn.classList.remove("hidden");
+    };
+
+    captureBtn.onclick = async () => {
+      if (!video.videoWidth) return;
+      clearError();
+      stageStatus.textContent = "Analyzing frame...";
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       canvas.getContext("2d").drawImage(video, 0, 0);
       const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
-      const res = await fetch("/api/predict-frame", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image_base64: dataUrl, apply_clahe: claheToggle.checked }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        statusBadge.textContent = "Error";
-        metaLine.textContent = data.detail || "Frame analysis failed.";
-        return;
+
+      try {
+        const res = await fetch("/api/predict-frame", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image_base64: dataUrl, apply_clahe: claheToggle.checked }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showError(data.detail || "Frame analysis failed.");
+          return;
+        }
+        video.classList.add("hidden");
+        webcamPreview.src = data.annotated_image;
+        webcamPreview.classList.remove("hidden");
+        captureBtn.classList.add("hidden");
+        liveAgainBtn.classList.remove("hidden");
+        renderReadout(data);
+      } catch {
+        showError("Could not reach the local server.");
       }
-      renderResult(data);
     };
 
-    function renderResult(data) {
-      statusBadge.textContent = data.used_fallback_crop
-        ? "Analyzed full crop"
-        : `${data.faces_detected} face(s) detected`;
-      primaryEmotion.textContent = `${data.primary_emotion} (${data.primary_confidence.toFixed(1)}%)`;
-      metaLine.textContent = data.grayscale_clahe
-        ? "Preprocessed with 64x64 grayscale + CLAHE normalization."
-        : "Preprocessed with standard 64x64 grayscale.";
-      previewImg.src = data.annotated_image;
-      previewBox.classList.remove("hidden");
+    function renderReadout(data) {
+      emptyReadout.classList.add("hidden");
+      resultReadout.classList.remove("hidden");
+
+      const pct = Number(data.primary_confidence || 0);
+      const band = pct >= 70 ? "High confidence" : pct >= 45 ? "Moderate confidence" : "Low confidence";
+      const cropLabel = data.used_fallback_crop
+        ? "Center crop analyzed (no frontal face box found)"
+        : `${data.faces_detected} face detected`;
+
+      stageStatus.textContent = cropLabel;
+      stageStatus.className = data.used_fallback_crop ? "status-tag warn" : "status-tag ok";
+
+      confidenceTag.textContent = band;
+      confidenceTag.className = pct >= 70 ? "status-tag ok" : "status-tag warn";
+
+      primaryEmotion.textContent = data.primary_emotion;
+      primaryPct.textContent = `${pct.toFixed(1)}%`;
+      verdictText.textContent = data.grayscale_clahe
+        ? "Evaluated on 64x64 grayscale face crop with CLAHE contrast normalization."
+        : "Evaluated on standard 64x64 grayscale face crop.";
 
       const scores = data.results[0].scores;
-      bars.innerHTML = Object.entries(scores)
-        .map(([label, pct]) => `
-          <div class="bar-row">
-            <div class="bar-head"><span>${label}</span><span>${pct.toFixed(1)}%</span></div>
-            <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, pct)}%"></div></div>
+      const entries = Object.entries(scores);
+      spectrum.innerHTML = entries
+        .map(([label, val], idx) => `
+          <div class="spec-row ${idx === 0 ? "top" : ""}">
+            <div class="spec-meta">
+              <span class="spec-name">${label}</span>
+              <span class="spec-val">${Number(val).toFixed(1)}%</span>
+            </div>
+            <div class="spec-track">
+              <div class="spec-fill" style="width:${Math.max(1.5, Math.min(100, Number(val)))}%"></div>
+            </div>
           </div>
         `).join("");
     }
