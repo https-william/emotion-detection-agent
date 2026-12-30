@@ -1,5 +1,9 @@
 # Facial Emotion Detection Agent
 
+**Student:** Popoola William Ariseoluwa  
+**Course:** Financial Technology (CSC 331 — Artificial Intelligence)  
+**Matric Number:** `24AG034864`
+
 A Python AI agent built for **CSC 331 (Artificial Intelligence)** that detects facial emotions from a live webcam feed or an uploaded face photo.
 
 ## How it works
