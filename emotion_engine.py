@@ -1,4 +1,12 @@
-"""Pre-trained Facial Emotion Detection Engine (ONNX FERPlus + OpenCV)."""
+"""Pre-trained Facial Emotion Detection Engine (ONNX FERPlus + OpenCV YuNet).
+
+Upgrades over raw inference:
+- 5-point facial landmark extraction from YuNet (eyes, nose, mouth corners)
+- Smart +12% bounding-box padding so eyebrows and smile corners are not clipped
+- Grayscale + CLAHE contrast normalization for lighting & skin-tone invariance
+- Horizontal-flip Test-Time Augmentation (TTA) averaging logits for stability
+- Interpreted Valence / Energy mood classification alongside 8 emotion scores
+"""
 
 from __future__ import annotations
 
@@ -23,6 +31,17 @@ EMOTION_LABELS = [
     "fear",
     "contempt",
 ]
+
+MOOD_INTERPRETATION = {
+    "happiness": ("Positive", "High energy"),
+    "surprise": ("Alert", "High energy"),
+    "neutral": ("Balanced", "Calm"),
+    "sadness": ("Subdued", "Low energy"),
+    "anger": ("Tense", "High energy"),
+    "fear": ("Cautious", "Elevated"),
+    "disgust": ("Averse", "Elevated"),
+    "contempt": ("Skeptical", "Controlled"),
+}
 
 MODEL_DIR = Path(__file__).resolve().parent / "models"
 MODEL_PATH = MODEL_DIR / "emotion-ferplus-8.onnx"
@@ -86,26 +105,35 @@ def softmax(logits: np.ndarray) -> np.ndarray:
 
 
 def preprocess_face_grayscale(face_bgr: np.ndarray, apply_clahe: bool = True) -> np.ndarray:
-    """Convert face crop to 64x64 grayscale tensor with optional CLAHE normalization.
-
-    Grayscaling + CLAHE reduces skin-tone bias and improves contrast across
-    varied lighting conditions, including darker skin tones.
-    """
+    """Convert face crop to 64x64 grayscale tensor with optional CLAHE normalization."""
     if face_bgr.ndim == 3:
         gray = cv2.cvtColor(face_bgr, cv2.COLOR_BGR2GRAY)
     else:
         gray = face_bgr.copy()
 
     if apply_clahe:
-        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+        clahe = cv2.createCLAHE(clipLimit=2.2, tileGridSize=(8, 8))
         gray = clahe.apply(gray)
 
     resized = cv2.resize(gray, (64, 64), interpolation=cv2.INTER_AREA)
     return resized.astype(np.float32).reshape(1, 1, 64, 64)
 
 
+def _pad_box(
+    x: int, y: int, bw: int, bh: int, img_w: int, img_h: int, pad_ratio: float = 0.12
+) -> tuple[int, int, int, int]:
+    """Expand a face bounding box slightly so eyebrows and smile edges stay inside the crop."""
+    px = int(bw * pad_ratio)
+    py = int(bh * pad_ratio)
+    nx = max(0, x - px)
+    ny = max(0, y - py)
+    nx2 = min(img_w, x + bw + px)
+    ny2 = min(img_h, y + bh + py)
+    return nx, ny, max(1, nx2 - nx), max(1, ny2 - ny)
+
+
 class EmotionDetector:
-    """Runs pre-trained FERPlus emotion inference on uploaded or live images."""
+    """Runs pre-trained FERPlus emotion inference with TTA and 5-point YuNet landmarks."""
 
     def __init__(self, model_path: Path = MODEL_PATH) -> None:
         resolved = ensure_model_downloaded(model_path)
@@ -122,49 +150,81 @@ class EmotionDetector:
             cascade_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
             self.face_cascade = cv2.CascadeClassifier(cascade_path)
 
-    def detect_faces(self, bgr_image: np.ndarray) -> list[tuple[int, int, int, int]]:
-        """Locate faces using YuNet (OpenCV 5+) or Haar Cascade (OpenCV 4)."""
+    def detect_faces_with_landmarks(
+        self, bgr_image: np.ndarray
+    ) -> list[dict[str, Any]]:
+        """Locate faces and 5-point landmarks using YuNet (OpenCV 5+) or Haar Cascade."""
         h, w = bgr_image.shape[:2]
 
         if self.yunet_path is not None and hasattr(cv2, "FaceDetectorYN"):
             detector = cv2.FaceDetectorYN.create(
-                str(self.yunet_path), "", (w, h), 0.75, 0.3, 5000
+                str(self.yunet_path), "", (w, h), 0.72, 0.3, 5000
             )
             _, raw_faces = detector.detect(bgr_image)
             if raw_faces is None:
                 return []
-            boxes: list[tuple[int, int, int, int]] = []
+            found: list[dict[str, Any]] = []
             for row in raw_faces:
                 x, y, bw, bh = int(row[0]), int(row[1]), int(row[2]), int(row[3])
                 x = max(0, x)
                 y = max(0, y)
                 bw = min(w - x, bw)
                 bh = min(h - y, bh)
-                if bw > 20 and bh > 20:
-                    boxes.append((x, y, bw, bh))
-            return boxes
+                if bw <= 20 or bh <= 20:
+                    continue
+                landmarks = [
+                    {"name": "right_eye", "x": float(row[4]), "y": float(row[5])},
+                    {"name": "left_eye", "x": float(row[6]), "y": float(row[7])},
+                    {"name": "nose", "x": float(row[8]), "y": float(row[9])},
+                    {"name": "mouth_right", "x": float(row[10]), "y": float(row[11])},
+                    {"name": "mouth_left", "x": float(row[12]), "y": float(row[13])},
+                ]
+                found.append(
+                    {
+                        "box": (x, y, bw, bh),
+                        "det_score": round(float(row[14]), 3),
+                        "landmarks": landmarks,
+                    }
+                )
+            # Sort largest / most prominent face first
+            found.sort(key=lambda item: item["box"][2] * item["box"][3], reverse=True)
+            return found
 
         if self.face_cascade is not None:
             gray = cv2.cvtColor(bgr_image, cv2.COLOR_BGR2GRAY)
             gray = cv2.equalizeHist(gray)
             faces = self.face_cascade.detectMultiScale(
-                gray,
-                scaleFactor=1.1,
-                minNeighbors=5,
-                minSize=(40, 40),
+                gray, scaleFactor=1.1, minNeighbors=5, minSize=(40, 40)
             )
-            return [(int(x), int(y), int(bw), int(bh)) for (x, y, bw, bh) in faces]
+            return [
+                {
+                    "box": (int(x), int(y), int(bw), int(bh)),
+                    "det_score": 1.0,
+                    "landmarks": [],
+                }
+                for (x, y, bw, bh) in faces
+            ]
 
         return []
 
-    def predict_face_crop(
-        self, face_bgr: np.ndarray, apply_clahe: bool = True
-    ) -> dict[str, Any]:
-        """Run ONNX emotion prediction on a single face crop."""
-        tensor = preprocess_face_grayscale(face_bgr, apply_clahe=apply_clahe)
-        outputs = self.session.run(None, {self.input_name: tensor})
-        probs = softmax(outputs[0][0])
+    def detect_faces(self, bgr_image: np.ndarray) -> list[tuple[int, int, int, int]]:
+        """Backwards-compatible bounding box list."""
+        return [item["box"] for item in self.detect_faces_with_landmarks(bgr_image)]
 
+    def predict_face_crop(
+        self, face_bgr: np.ndarray, apply_clahe: bool = True, use_tta: bool = True
+    ) -> dict[str, Any]:
+        """Run ONNX FERPlus inference with horizontal-flip Test-Time Augmentation."""
+        tensor = preprocess_face_grayscale(face_bgr, apply_clahe=apply_clahe)
+        logits = self.session.run(None, {self.input_name: tensor})[0][0]
+
+        if use_tta:
+            flipped_bgr = cv2.flip(face_bgr, 1)
+            tensor_flip = preprocess_face_grayscale(flipped_bgr, apply_clahe=apply_clahe)
+            logits_flip = self.session.run(None, {self.input_name: tensor_flip})[0][0]
+            logits = 0.5 * (logits + logits_flip)
+
+        probs = softmax(logits)
         scores = {
             label: round(float(prob) * 100.0, 2)
             for label, prob in zip(EMOTION_LABELS, probs)
@@ -173,9 +233,12 @@ class EmotionDetector:
             sorted(scores.items(), key=lambda item: item[1], reverse=True)
         )
         top_emotion = next(iter(sorted_scores))
+        valence, energy = MOOD_INTERPRETATION.get(top_emotion, ("Balanced", "Calm"))
         return {
             "emotion": top_emotion,
             "confidence": sorted_scores[top_emotion],
+            "valence": valence,
+            "energy": energy,
             "scores": sorted_scores,
         }
 
@@ -185,41 +248,50 @@ class EmotionDetector:
         apply_clahe: bool = True,
         include_annotated: bool = True,
     ) -> dict[str, Any]:
-        """Analyze raw image bytes, optionally annotate detected faces, and return JSON payload."""
+        """Analyze raw image bytes, extract landmarks, and return structured telemetry."""
         pil_img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
         rgb = np.array(pil_img)
         bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
         img_h, img_w = bgr.shape[:2]
 
-        faces = self.detect_faces(bgr)
+        detections = self.detect_faces_with_landmarks(bgr)
         used_fallback_crop = False
 
-        if not faces:
+        if not detections:
             side = min(img_h, img_w)
             x0 = (img_w - side) // 2
             y0 = (img_h - side) // 2
-            faces = [(x0, y0, side, side)]
+            detections = [{"box": (x0, y0, side, side), "det_score": 0.0, "landmarks": []}]
             used_fallback_crop = True
 
         annotated = bgr.copy() if include_annotated else None
         results: list[dict[str, Any]] = []
 
-        for (x, y, w, h) in faces:
-            crop = bgr[y : y + h, x : x + w]
-            pred = self.predict_face_crop(crop, apply_clahe=apply_clahe)
-            pred["box"] = {"x": x, "y": y, "w": w, "h": h}
+        for det in detections:
+            x, y, bw, bh = det["box"]
+            px, py, pbw, pbh = (
+                (x, y, bw, bh)
+                if used_fallback_crop
+                else _pad_box(x, y, bw, bh, img_w, img_h, pad_ratio=0.12)
+            )
+            crop = bgr[py : py + pbh, px : px + pbw]
+            pred = self.predict_face_crop(crop, apply_clahe=apply_clahe, use_tta=True)
+            pred["box"] = {"x": x, "y": y, "w": bw, "h": bh}
+            pred["landmarks"] = det["landmarks"]
             results.append(pred)
 
             if annotated is not None:
-                color = (34, 197, 94) if not used_fallback_crop else (245, 158, 11)
-                cv2.rectangle(annotated, (x, y), (x + w, y + h), color, 2)
+                color = (129, 185, 16) if not used_fallback_crop else (11, 158, 245)
+                cv2.rectangle(annotated, (x, y), (x + bw, y + bh), color, 2)
+                for lm in det["landmarks"]:
+                    cv2.circle(annotated, (int(lm["x"]), int(lm["y"])), 3, color, -1)
                 label_text = f"{pred['emotion'].title()} ({pred['confidence']:.1f}%)"
                 cv2.putText(
                     annotated,
                     label_text,
                     (x, max(24, y - 10)),
                     cv2.FONT_HERSHEY_SIMPLEX,
-                    0.7,
+                    0.68,
                     color,
                     2,
                     cv2.LINE_AA,
@@ -227,7 +299,7 @@ class EmotionDetector:
 
         preview_b64 = ""
         if annotated is not None:
-            ok, encoded = cv2.imencode(".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, 88])
+            ok, encoded = cv2.imencode(".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, 90])
             if ok:
                 preview_b64 = f"data:image/jpeg;base64,{base64.b64encode(encoded.tobytes()).decode('ascii')}"
 
@@ -236,9 +308,12 @@ class EmotionDetector:
             "faces_detected": 0 if used_fallback_crop else len(results),
             "used_fallback_crop": used_fallback_crop,
             "grayscale_clahe": apply_clahe,
+            "tta_enabled": True,
             "image_size": {"width": img_w, "height": img_h},
             "primary_emotion": primary["emotion"],
             "primary_confidence": primary["confidence"],
+            "primary_valence": primary["valence"],
+            "primary_energy": primary["energy"],
             "results": results,
             "annotated_image": preview_b64,
         }
